@@ -1,476 +1,351 @@
-   
-     <!-- Ce fichier est basé sur une génération Gemini avec les prompts:
-    1. genere une page web permettant de naviguer dans un repository github
-    2. modifier le code pour que si un fichier a une extension .ppsx ou .pdf
-    son contenu soit affiché
-    3. enlever l'explorateur de repositories, le repository racine est
-    slavko-konc-pedagogique sous l'utilisateur slavko-konc
-    -->
-<!-- ... existing code ... -->
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Slavko Konc / Explorateur Pédagogique</title>
-    
-    <!-- Tailwind CSS -->
-<!-- ... existing code ... -->
-    <!-- Barre de navigation supérieure -->
-    <header class="bg-gh-surfae border-b border-gh-border sticky top-0 z-30">
-        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            
-            <!-- Identité du dépôt verrouillé -->
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-gh-bg border border-gh-border flex items-center justify-center text-gh-accent shadow-sm shrink-0">
-                    <i class="fa-brands fa-github text-xl"></i>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <a id="repo-github-link" href="https://github.com/slavko-konc/slavko-konc-pedagogique" target="_blank" rel="noopener noreferrer" class="font-bold text-sm sm:text-base text-white hover:text-gh-accent transition truncate flex items-center gap-1.5">
-                            <span class="text-gh-muted font-normal">Slavko Konc /</span>
-                            <span id="repo-full-name" class="text-gh-accent">Contenu pédagogique</span>
-                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px] opacity-75"></i>
-                        </a>
-                        <span id="repo-visibility" class="px-2 py-0.5 text-[10px] font-medium rounded-full border border-gh-border text-gh-muted">Public</span>
-                        <span id="repo-lang-badge" class="hidden px-2 py-0.5 text-[10px] font-medium rounded-full bg-gh-accent/15 text-gh-accent border border-gh-accent/30"></span>
-                    </div>
-                    <p id="repo-description" class="text-[11px] sm:text-xs text-gh-muted truncate max-w-xl mt-0.5">
-                        Chargement des ressources pédagogiques...
-                    </p>
-                </div>
-            </div>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ressources pédagogiques de Slavko Konc</title>
 
-            <!-- Contrôles : Branche, Actualisation, Quota & Token API -->
-            <div class="flex items-center gap-2 flex-wrap">
-                <!-- Bouton menu mobile pour l'arborescence -->
-                <button id="mobile-tree-toggle" class="lg:hidden px-3 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-gh-text hover:bg-gh-hover text-xs font-medium flex items-center gap-2">
-                    <i class="fa-solid fa-folder-tree text-gh-accent"></i>
-                    <span>Fichiers</span>
-                </button>
+<!-- Ce fichier est basé sur une génération Copilot avec les prompts:
+1. j'ai un repository sous github
+   (utilisateur : slavko-konc ; repository : slavko-konc-pedagogique)
+contenant des fichiers html, ppsx et pdf et j'ai besoin d'une page html publique
+affichée par github Pages permettant à n'importe qui de visualiser l'arborescence
+de ce repository et de visualiser les fichiers ppsx et pdf contenus.  
+2. générer une page HTML complète (avec arborescence repliable, icônes, recherche
+et ouverture automatique des PDF/PPSX) basée directement sur l'API GitHub.
+-->
 
-                <!-- Sélecteur de branche -->
-                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg px-2.5 py-1.5 text-xs">
-                    <i class="fa-solid fa-code-branch text-gh-muted mr-2"></i>
-                    <select id="branch-select" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer pr-1 max-w-[150px]" title="Sélectionner une branche">
-                        <option value="main">main</option>
-                    </select>
-                </div>
+<style>
 
-                <!-- Bouton d'actualisation du dépôt -->
-                <button 
-                    id="refresh-repo-btn" 
-                    type="button"
-                    class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-1.5 transition"
-                    title="Actualiser le dépôt"
-                >
-                    <i id="refresh-icon" class="fa-solid fa-arrows-rotate text-gh-accent"></i>
-                    <span class="hidden sm:inline">Actualiser</span>
-                </button>
+:root{
+    --bleu:#1565c0;
+    --bleu-clair:#42a5f5;
+    --fond:#f5f8fc;
+    --gris:#666;
+}
 
-                <!-- Indicateur de quota API -->
-                <div id="rate-limit-badge" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-xs text-gh-muted" title="Requêtes API GitHub restantes">
-                    <i class="fa-solid fa-gauge-high text-gh-accent"></i>
-                    <span id="rate-limit-text">-- / 60</span>
-                </div>
+body{
+    margin:0;
+    font-family:Segoe UI,sans-serif;
+    background:var(--fond);
+}
 
-                <!-- Bouton Token PAT -->
-                <button 
-                    id="toggle-token-btn" 
-                    type="button"
-                    class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-1.5 transition"
-                    title="Configurer un Personal Access Token (PAT) GitHub"
-                >
-                    <i class="fa-solid fa-key text-gh-warning"></i>
-                    <span class="hidden sm:inline">Token API</span>
-                    <span id="token-status-dot" class="w-2 h-2 rounded-full bg-gh-muted"></span>
-                </button>
-            </div>
-        </div>
+header{
+    background:linear-gradient(135deg,#1565c0,#42a5f5);
+    color:white;
+    padding:30px;
+    text-align:center;
+}
 
-        <!-- Panneau dépliable pour le Personal Access Token (PAT) -->
-        <div id="token-panel" class="hidden bg-[#090c10] border-t border-gh-border px-4 py-3">
-            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div class="text-xs text-gh-muted max-w-2xl">
-                    <strong class="text-gh-text">Augmenter la limite d'API :</strong> Sans authentification, GitHub limite à 60 requêtes/heure. Ajoutez un <em>Personal Access Token</em> (lecture seule) pour passer à 5 000 requêtes/heure. Le token est conservé uniquement dans la mémoire de votre navigateur.
-                </div>
-                <div class="flex items-center gap-2 w-full sm:w-auto">
-                    <input 
-                        type="password" 
-                        id="pat-input" 
-                        placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" 
-                        class="flex-1 sm:w-64 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-gh-accent"
-                    >
-                    <button id="save-token-btn" type="button" class="px-3 py-1.5 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
-                        Appliquer
-                    </button>
-                    <button id="clear-token-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-gh-surface border border-gh-border text-gh-muted hover:text-white text-xs transition">
-                        Effacer
-                    </button>
-                </div>
-            </div>
-        </div>
-    </header>
+header h1{
+    margin:0;
+}
 
-    <!-- Bandeau d'alerte / Erreurs -->
-    <div id="error-banner" class="hidden max-w-[1600px] w-full mx-auto px-4 pt-4">
-        <div class="bg-gh-danger/15 border border-gh-danger/50 rounded-xl p-4 flex items-start gap-3 text-sm">
-            <i class="fa-solid fa-triangle-exclamation text-gh-danger mt-0.5 text-base"></i>
-            <div class="flex-1">
-                <h3 id="error-title" class="font-semibold text-white">Erreur lors du chargement</h3>
-                <p id="error-message" class="text-gh-text/90 mt-1 text-xs leading-relaxed"></p>
-            </div>
-            <button id="close-error-btn" class="text-gh-muted hover:text-white p-1">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
+.search-box{
+    max-width:700px;
+    margin:20px auto;
+    padding:0 15px;
+}
+
+#search{
+    width:100%;
+    padding:15px;
+    font-size:16px;
+    border-radius:25px;
+    border:none;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+
+#tree{
+    max-width:1200px;
+    margin:auto;
+    padding:15px;
+}
+
+.folder{
+    margin-left:20px;
+}
+
+.folder-header{
+    cursor:pointer;
+    font-weight:bold;
+    color:#0d47a1;
+    margin:6px 0;
+    user-select:none;
+}
+
+.folder-content{
+    margin-left:25px;
+}
+
+.file{
+    margin:4px 0;
+}
+
+.file a{
+    text-decoration:none;
+    color:#333;
+}
+
+.file a:hover{
+    color:#1565c0;
+}
+
+.hidden{
+    display:none;
+}
+
+.stats{
+    text-align:center;
+    color:var(--gris);
+    margin:15px;
+}
+
+.loader{
+    text-align:center;
+    padding:40px;
+    font-size:18px;
+}
+
+footer{
+    text-align:center;
+    color:#777;
+    margin:40px 0;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>📚 Ressources pédagogiques de Slavko Konc</h1>
+    <p>Exploration du dépôt GitHub</p>
+</header>
+
+<div class="search-box">
+    <input
+        type="text"
+        id="search"
+        placeholder="🔍 Rechercher un fichier..."
+    >
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div id="tree">
+    <div class="loader">
+        Chargement du dépôt...
     </div>
+</div>
 
-    <!-- Zone principale : Barre latérale (Arborescence) + Visionneuse de code -->
-    <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row relative">
-        
-        <!-- Barre latérale : Arborescence des fichiers -->
-        <aside id="sidebar-tree" class="hidden lg:flex flex-col w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-gh-border bg-gh-surface/30 shrink-0 lg:h-[calc(100vh-65px)] lg:sticky lg:top-[65px]">
-            
-            <!-- Recherche de fichier dans l'arborescence -->
-<!-- ... existing code ... -->
-    <script>
-        /**
-         * Configuration du dépôt verrouillé
-         */
-        const REPO_OWNER = 'slavko-konc';
-        const REPO_NAME = 'slavko-konc-pedagogique';
+<footer>
+    © Slavko Konc
+</footer>
 
-        /**
-         * État global de l'application
-         */
-        const state = {
-            owner: REPO_OWNER,
-            repo: REPO_NAME,
-            branch: 'main',
-            defaultBranch: 'main',
-            token: '',
-            repoData: null,
-            branches: [],
-            flatTree: [],
-            treeMap: {},
-            expandedFolders: new Set(),
-            currentPath: '',
-            currentRawContent: '',
-            filterQuery: '',
-            isTruncated: false,
-            activeObjectUrls: [],
-            pdfState: {
-                doc: null,
-                pageNum: 1,
-                numPages: 0,
-                scale: 1.25,
-                fitWidth: true,
-                rendering: false
-            },
-            ppsxState: {
-                slides: [],
-                currentIndex: 0,
-                viewMode: 'slideshow' // 'slideshow' | 'outline'
+<script>
+
+const owner = "slavko-konc";
+const repo = "slavko-konc-pedagogique";
+
+const api =
+`https://api.github.com/repos/${owner}/${repo}/git/trees/main?recursive=1`;
+
+const treeDiv = document.getElementById("tree");
+const searchBox = document.getElementById("search");
+
+let allFiles=[];
+
+function fileIcon(name){
+
+    const ext =
+    name.split('.').pop().toLowerCase();
+
+    switch(ext){
+
+        case "pdf":
+            return "📕";
+
+        case "ppsx":
+        case "ppt":
+        case "pptx":
+            return "📽️";
+
+        case "html":
+            return "🌐";
+
+        case "jpg":
+        case "jpeg":
+        case "png":
+        case "gif":
+        case "webp":
+            return "🖼️";
+
+        case "mp3":
+        case "wav":
+            return "🎵";
+
+        case "mp4":
+            return "🎬";
+
+        default:
+            return "📄";
+    }
+}
+
+function githubPageLink(path){
+
+    if(path.endsWith(".html")){
+        return path;
+    }
+
+    return `https://raw.githubusercontent.com/${owner}/${repo}/main/${path}`;
+}
+
+function buildTree(paths){
+
+    const root={};
+
+    paths.forEach(path=>{
+
+        const parts = path.split("/");
+
+        let current=root;
+
+        parts.forEach((part,index)=>{
+
+            if(index===parts.length-1){
+
+                current[part]=path;
+
+            }else{
+
+                current[part]=current[part] || {};
+
+                current=current[part];
             }
-        };
+        });
+    });
 
-        // Références DOM
-        const els = {
-            refreshRepoBtn: document.getElementById('refresh-repo-btn'),
-            refreshIcon: document.getElementById('refresh-icon'),
-            toggleTokenBtn: document.getElementById('toggle-token-btn'),
-            tokenPanel: document.getElementById('token-panel'),
-            patInput: document.getElementById('pat-input'),
-            saveTokenBtn: document.getElementById('save-token-btn'),
-            clearTokenBtn: document.getElementById('clear-token-btn'),
-            tokenStatusDot: document.getElementById('token-status-dot'),
-            rateLimitText: document.getElementById('rate-limit-text'),
-            errorBanner: document.getElementById('error-banner'),
-            errorTitle: document.getElementById('error-title'),
-            errorMessage: document.getElementById('error-message'),
-            closeErrorBtn: document.getElementById('close-error-btn'),
-            repoGithubLink: document.getElementById('repo-github-link'),
-            repoFullName: document.getElementById('repo-full-name'),
-            repoVisibility: document.getElementById('repo-visibility'),
-            repoLangBadge: document.getElementById('repo-lang-badge'),
-            repoDescription: document.getElementById('repo-description'),
-            branchSelect: document.getElementById('branch-select'),
-            mobileTreeToggle: document.getElementById('mobile-tree-toggle'),
-            sidebarTree: document.getElementById('sidebar-tree'),
-            fileFilterInput: document.getElementById('file-filter-input'),
-            clearFilterBtn: document.getElementById('clear-filter-btn'),
-            treeStats: document.getElementById('tree-stats'),
-            collapseAllBtn: document.getElementById('collapse-all-btn'),
-            viewReadmeBtn: document.getElementById('view-readme-btn'),
-            fileTreeContainer: document.getElementById('file-tree-container'),
-            breadcrumb: document.getElementById('breadcrumb'),
-            fileActions: document.getElementById('file-actions'),
-            fileMetaInfo: document.getElementById('file-meta-info'),
-            copyCodeBtn: document.getElementById('copy-code-btn'),
-            copyBtnText: document.getElementById('copy-btn-text'),
-            downloadFileBtn: document.getElementById('download-file-btn'),
-            rawFileLink: document.getElementById('raw-file-link'),
-            viewerContainer: document.getElementById('viewer-container'),
-            toast: document.getElementById('toast'),
-            toastMessage: document.getElementById('toast-message')
-        };
+    return root;
+}
 
-        /**
-         * Libère les URLs Blob temporaires créées pour les PDF ou les médias PPSX
-         */
-        function cleanupObjectUrls() {
-            if (state.activeObjectUrls && state.activeObjectUrls.length > 0) {
-                state.activeObjectUrls.forEach(url => {
-                    try { URL.revokeObjectURL(url); } catch (e) {}
-                });
-                state.activeObjectUrls = [];
-            }
-        }
+function renderNode(node){
 
-        /**
-         * Convertit une chaîne Base64 en ArrayBuffer binaire
-         */
-        function base64ToArrayBuffer(base64Str) {
-            const cleanBase64 = base64Str.replace(/\s/g, '');
-            const binaryStr = atob(cleanBase64);
-            const len = binaryStr.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryStr.charCodeAt(i);
-            }
-            return bytes.buffer;
-        }
+    let html="";
 
-        /**
-         * Récupère le contenu binaire (ArrayBuffer) d'un fichier du dépôt GitHub
-         * Contourne la limite de 1 Mo de l'API Contents grâce à l'API Git Blobs ou raw.githubusercontent.com
-         */
-        async function fetchBinaryFileArrayBuffer(filePath, fileMetaFromContents = null) {
-            const treeNode = state.treeMap[filePath];
-            const sha = (fileMetaFromContents && fileMetaFromContents.sha) || (treeNode && treeNode.sha);
+    Object.keys(node)
+          .sort()
+          .forEach(key=>{
 
-            // Méthode 1 : Si le contenu Base64 est déjà présent dans la réponse Contents API
-            if (fileMetaFromContents && fileMetaFromContents.content && fileMetaFromContents.encoding === 'base64') {
-                return base64ToArrayBuffer(fileMetaFromContents.content);
-            }
+        if(typeof node[key]==="string"){
 
-            // Méthode 2 : Git Blob API (accepte jusqu'à 100 Mo et supporte le token d'authentification)
-            if (sha) {
-                try {
-                    const blobData = await githubFetch(
-                        `https://api.github.com/repos/${state.owner}/${state.repo}/git/blobs/${encodeURIComponent(sha)}`
-                    );
-                    if (blobData && blobData.content && blobData.encoding === 'base64') {
-                        return base64ToArrayBuffer(blobData.content);
-                    }
-                } catch (blobErr) {
-                    console.warn('Repli vers download_url suite à erreur Git Blob API:', blobErr);
-                }
-            }
+            const path=node[key];
 
-            // Méthode 3 : Repli direct via download_url ou raw.githubusercontent.com
-            const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-            const rawUrl = (fileMetaFromContents && fileMetaFromContents.download_url)
-                || `https://raw.githubusercontent.com/${state.owner}/${state.repo}/${encodeURIComponent(state.branch)}/${encodedPath}`;
+            html+=`
+            <div class="file">
 
-            const res = await fetch(rawUrl);
-            if (!res.ok) {
-                throw new Error(`Impossible de télécharger le fichier binaire (${res.status} ${res.statusText}).`);
-            }
-            return await res.arrayBuffer();
-        }
+            <a href="${githubPageLink(path)}"
+               target="_blank">
 
-        /**
-         * Effectue un appel authentifié ou public vers l'API REST GitHub
-         */
-        async function githubFetch(url) {
-            const headers = {
-                'Accept': 'application/vnd.github.v3+json'
-            };
-            if (state.token) {
-                headers['Authorization'] = `Bearer ${state.token}`;
-            }
+            ${fileIcon(key)} ${key}
 
-            const response = await fetch(url, { headers });
-// ... existing code ...
-        /**
-         * Charge le dépôt verrouillé slavko-konc/slavko-konc-pedagogique (métadonnées, branches, arborescence, README)
-         */
-        async function loadRepository(targetBranch = null) {
-            hideError();
-            state.owner = REPO_OWNER;
-            state.repo = REPO_NAME;
-            state.expandedFolders.clear();
-            state.filterQuery = '';
-            els.fileFilterInput.value = '';
-            els.clearFilterBtn.classList.add('hidden');
+            </a>
 
-            // État de chargement UI
-            els.refreshRepoBtn.disabled = true;
-            els.refreshIcon.classList.add('fa-spin');
-            els.fileTreeContainer.innerHTML = `
-                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
-                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
-                    <span>Récupération de l'arborescence...</span>
-                </div>
+            </div>
             `;
 
-            try {
-                // 1. Récupération des métadonnées du dépôt et détection automatique de la branche par défaut
-                const repoData = await githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`);
-                state.repoData = repoData;
-                state.defaultBranch = repoData.default_branch;
-                state.branch = targetBranch || repoData.default_branch;
+        }else{
 
-                // Mise à jour de l'en-tête du dépôt
-                els.repoFullName.textContent = repoData.name;
-                els.repoGithubLink.href = repoData.html_url;
-                els.repoDescription.textContent = repoData.description || 'Dépôt de ressources pédagogiques';
+            const id =
+            "f" + Math.random()
+            .toString(36)
+            .substring(2,10);
 
-                if (repoData.language) {
-                    els.repoLangBadge.textContent = repoData.language;
-                    els.repoLangBadge.classList.remove('hidden');
-                } else {
-                    els.repoLangBadge.classList.add('hidden');
-                }
+            html+=`
 
-                // 2. Récupération de la liste des branches (en parallèle avec l'arbre)
-                const [branchesData, treeData] = await Promise.all([
-                    githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/branches?per_page=100`),
-                    githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${encodeURIComponent(state.branch)}?recursive=1`)
-                ]);
+            <div class="folder">
 
-                state.branches = branchesData;
-                renderBranchSelector();
+                <div class="folder-header"
+                     onclick="toggleFolder('${id}')">
 
-                state.flatTree = treeData.tree || [];
-                state.isTruncated = !!treeData.truncated;
-                buildTreeStructure(state.flatTree);
-                renderFileTree();
+                    📁 ${key}
 
-                // 3. Affichage automatique du README.md s'il existe à la racine, sinon vue dossier racine
-                await loadRootReadme();
-
-            } catch (err) {
-                showError('Impossible de charger le dépôt', err.message);
-                els.fileTreeContainer.innerHTML = `
-                    <div class="p-4 text-center text-gh-muted text-xs">
-                        Aucune arborescence disponible.
-                    </div>
-                `;
-            } finally {
-                els.refreshRepoBtn.disabled = false;
-                els.refreshIcon.classList.remove('fa-spin');
-            }
-        }
-// ... existing code ...
-        /**
-         * Rendu d'un fichier Markdown avec Marked.js et bascule Aperçu / Code source
-         */
-        function renderMarkdownView(filename, markdownText) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'border border-gh-border rounded-xl overflow-hidden bg-gh-bg';
-
-            const header = document.createElement('div');
-            header.className = 'bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between text-xs';
-            header.innerHTML = `
-                <div class="flex items-center gap-2 text-white font-medium">
-                    <i class="fa-brands fa-markdown text-sky-400"></i>
-                    <span>${escapeHtml(filename)}</span>
                 </div>
-                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5">
-                    <button id="md-preview-tab" class="px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition">
-                        <i class="fa-regular fa-eye mr-1"></i>Aperçu
-                    </button>
-                    <button id="md-source-tab" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition">
-                        <i class="fa-solid fa-code mr-1"></i>Source
-                    </button>
+
+                <div id="${id}"
+                     class="folder-content">
+
+                    ${renderNode(node[key])}
+
                 </div>
+
+            </div>
             `;
-
-            const bodyContainer = document.createElement('div');
-            bodyContainer.className = 'p-6 sm:p-8 markdown-body';
-
-            const renderPreview = () => {
-                bodyContainer.className = 'p-6 sm:p-8 markdown-body';
-                bodyContainer.innerHTML = marked.parse(markdownText);
-                bodyContainer.querySelectorAll('pre code').forEach(block => {
-                    hljs.highlightElement(block);
-                });
-            };
-
-            const renderSource = () => {
-                bodyContainer.className = 'overflow-x-auto py-3';
-                bodyContainer.innerHTML = '';
-                bodyContainer.appendChild(buildCodeTable(filename, markdownText));
-            };
-
-            renderPreview();
-
-            wrapper.appendChild(header);
-            wrapper.appendChild(bodyContainer);
-            els.viewerContainer.innerHTML = '';
-            els.viewerContainer.appendChild(wrapper);
-
-            const previewTab = document.getElementById('md-preview-tab');
-            const sourceTab = document.getElementById('md-source-tab');
-
-            previewTab.addEventListener('click', () => {
-                previewTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition';
-                sourceTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition';
-                renderPreview();
-            });
-
-            sourceTab.addEventListener('click', () => {
-                sourceTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition';
-                previewTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition';
-                renderSource();
-            });
         }
 
-        /**
-         * Rendu d'un fichier de code avec Highlight.js et numéros de ligne
-         */
-        function renderCodeView(filename, codeText) {
-// ... existing code ...
-        // ==========================================
-        // Écouteurs d'événements
-        // ==========================================
+    });
 
-        // Actualisation manuelle du dépôt
-        els.refreshRepoBtn.addEventListener('click', () => {
-            loadRepository(state.branch);
-        });
+    return html;
+}
 
-        // Changement de branche
-        els.branchSelect.addEventListener('change', (e) => {
-            switchBranch(e.target.value);
-        });
+function toggleFolder(id){
 
-        // Gestion du panneau Token PAT
-        els.toggleTokenBtn.addEventListener('click', () => {
-            els.tokenPanel.classList.toggle('hidden');
-        });
+    document
+        .getElementById(id)
+        .classList
+        .toggle("hidden");
+}
 
-        els.saveTokenBtn.addEventListener('click', () => {
-            const val = els.patInput.value.trim();
-            state.token = val;
-            if (val) {
-                els.tokenStatusDot.classList.remove('bg-gh-muted');
-                els.tokenStatusDot.classList.add('bg-gh-success');
-                showToast('Token API appliqué (quota étendu activé)');
-            } else {
-                els.tokenStatusDot.classList.remove('bg-gh-success');
-                els.tokenStatusDot.classList.add('bg-gh-muted');
-            }
-            els.tokenPanel.classList.add('hidden');
-            loadRepository(state.branch);
-        });
+window.toggleFolder = toggleFolder;
 
-        els.clearTokenBtn.addEventListener('click', () => {
-// ... existing code ...
-        // Initialisation au chargement de la page avec slavko-konc/slavko-konc-pedagogique
-        window.addEventListener('DOMContentLoaded', () => {
-            loadRepository();
-        });
-    </script>
+fetch(api)
+
+.then(r=>r.json())
+
+.then(data=>{
+
+    allFiles = data.tree
+        .filter(f=>f.type==="blob")
+        .map(f=>f.path);
+
+    document
+       .getElementById("stats")
+       .textContent =
+       `${allFiles.length} fichiers détectés`;
+
+    const tree =
+    buildTree(allFiles);
+
+    treeDiv.innerHTML =
+    renderNode(tree);
+});
+
+searchBox.addEventListener("input",e=>{
+
+    const q =
+    e.target.value
+    .toLowerCase()
+    .trim();
+
+    if(q===""){
+
+        treeDiv.innerHTML =
+        renderNode(buildTree(allFiles));
+
+        return;
+    }
+
+    const filtered =
+    allFiles.filter(f=>
+        f.toLowerCase().includes(q)
+    );
+
+    treeDiv.innerHTML =
+    renderNode(buildTree(filtered));
+});
+
+</script>
+
 </body>
 </html>
