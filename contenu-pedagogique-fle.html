@@ -8,7 +8,7 @@
     <!-- Ce fichier est basé sur une génération Gemini avec les prompts:
     1. genere une page web permettant de naviguer dans un repository github
     -->
-    
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
@@ -202,8 +202,8 @@
                     <input 
                         type="text" 
                         id="repo-input" 
-                        placeholder="propriétaire/dépôt (ex: facebook/react) ou URL GitHub..." 
-                        value="facebook/react"
+                        placeholder="propriétaire/dépôt (ex: slavko-konc/slavko-konc-pedagogique) ou URL GitHub..." 
+                        value="slavko-konc/slavko-konc-pedagogique"
                         class="w-full bg-gh-bg border border-gh-border rounded-lg pl-9 pr-4 py-2 text-sm text-white placeholder-gh-muted focus:outline-none focus:border-gh-accent focus:ring-1 focus:ring-gh-accent transition"
                         required
                     >
@@ -267,8 +267,8 @@
         <div class="bg-gh-bg/60 border-t border-gh-border/60 px-4 py-2 overflow-x-auto">
             <div class="max-w-[1600px] mx-auto flex items-center gap-2 text-xs whitespace-nowrap">
                 <span class="text-gh-muted font-medium mr-1"><i class="fa-solid fa-bolt text-gh-warning mr-1"></i>Populaires :</span>
-                <button type="button" data-repo="facebook/react" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    facebook/react
+                <button type="button" data-repo="slavko-konc/slavko-konc-pedagogique" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    slavko-konc/slavko-konc-pedagogique
                 </button>
                 <button type="button" data-repo="vuejs/core" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
                     vuejs/core
@@ -309,7 +309,7 @@
             <div class="space-y-1.5 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                     <a id="repo-github-link" href="#" target="_blank" rel="noopener noreferrer" class="text-lg font-bold text-gh-accent hover:underline truncate flex items-center gap-2">
-                        <span id="repo-full-name">facebook/react</span>
+                        <span id="repo-full-name">slavko-konc/slavko-konc-pedagogique</span>
                         <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-75"></i>
                     </a>
                     <span id="repo-visibility" class="px-2 py-0.5 text-[11px] font-medium rounded-full border border-gh-border text-gh-muted">Public</span>
@@ -1327,7 +1327,7 @@
             e.preventDefault();
             const parsed = parseRepoInput(els.repoInput.value);
             if (!parsed) {
-                showError('Format invalide', 'Veuillez saisir un dépôt au format "propriétaire/dépôt" (ex: facebook/react) ou une URL GitHub valide.');
+                showError('Format invalide', 'Veuillez saisir un dépôt au format "propriétaire/dépôt" (ex: slavko-konc/slavko-konc-pedagogique) ou une URL GitHub valide.');
                 return;
             }
             loadRepository(parsed.owner, parsed.repo);
@@ -1439,9 +1439,9 @@
         // Fermeture de la bannière d'erreur
         els.closeErrorBtn.addEventListener('click', hideError);
 
-        // Initialisation au chargement de la page avec facebook/react
+        // Initialisation au chargement de la page avec slavko-konc/slavko-konc-pedagogique
         window.addEventListener('DOMContentLoaded', () => {
-            loadRepository('facebook', 'react');
+            loadRepository('slavko-konc', 'slavko-konc-pedagogique');
         });
     </script>
 </body>
