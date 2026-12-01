@@ -13,6 +13,7 @@ affichée par github Pages permettant à n'importe qui de visualiser l'arboresce
 de ce repository et de visualiser les fichiers ppsx et pdf contenus.  
 2. générer une page HTML complète (avec arborescence repliable, icônes, recherche
 et ouverture automatique des PDF/PPSX) basée directement sur l'API GitHub.
+3. ne pas afficher les fichier html et .gitignore
 -->
 
 <style>
@@ -153,6 +154,17 @@ const api =
 
 const treeDiv = document.getElementById("tree");
 const searchBox = document.getElementById("search");
+
+const extensionsAutorisees = [
+    ".pdf",
+    ".ppsx",
+    ".pptx",
+    ".ppt",
+    ".docx",
+    ".xlsx",
+    ".mp4",
+    ".mp3"
+];
 
 let allFiles=[];
 
@@ -306,8 +318,18 @@ fetch(api)
 .then(data=>{
 
     allFiles = data.tree
-        .filter(f=>f.type==="blob")
-        .map(f=>f.path);
+        .filter(f => {
+
+            if (f.type !== "blob") return false;
+
+            const nom = f.path.toLowerCase();
+
+            return extensionsAutorisees.some(ext =>
+                nom.endsWith(ext)
+            );
+
+        })
+        .map(f => f.path);
 
     document
        .getElementById("stats")
