@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitExplorer — Navigateur de Dépôts GitHub</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Police Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Highlight.js (Thème GitHub Dark) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    
+    <!-- Marked.js pour le rendu Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        gh: {
+                            bg: '#0d1117',
+                            surface: '#161b22',
+                            border: '#30363d',
+                            hover: '#1f242c',
+                            text: '#c9d1d9',
+                            muted: '#8b949e',
+                            accent: '#58a6ff',
+                            success: '#238636',
+                            danger: '#da3633',
+                            warning: '#d29922'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Personnalisation des barres de défilement style IDE */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+
+        /* Styles pour le rendu Markdown (README) */
+        .markdown-body {
+            color: #c9d1d9;
+            font-size: 15px;
+            line-height: 1.65;
+        }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+            color: #f0f6fc;
+            font-weight: 600;
+            margin-top: 1.5em;
+            margin-bottom: 0.75em;
+            padding-bottom: 0.3em;
+            border-bottom: 1px solid #21262d;
+        }
+        .markdown-body h1 { font-size: 1.85em; }
+        .markdown-body h2 { font-size: 1.4em; }
+        .markdown-body h3 { font-size: 1.15em; border-bottom: none; }
+        .markdown-body p { margin-bottom: 1em; }
+        .markdown-body a { color: #58a6ff; text-decoration: none; }
+        .markdown-body a:hover { text-decoration: underline; }
+        .markdown-body ul, .markdown-body ol {
+            padding-left: 1.75em;
+            margin-bottom: 1em;
+        }
+        .markdown-body ul { list-style-type: disc; }
+        .markdown-body ol { list-style-type: decimal; }
+        .markdown-body code:not(pre code) {
+            background-color: rgba(110, 118, 129, 0.25);
+            padding: 0.2em 0.4em;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+        }
+        .markdown-body pre {
+            background-color: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            overflow-x: auto;
+            margin-bottom: 1em;
+        }
+        .markdown-body blockquote {
+            border-left: 4px solid #30363d;
+            padding-left: 1em;
+            color: #8b949e;
+            margin-bottom: 1em;
+        }
+        .markdown-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1em;
+        }
+        .markdown-body th, .markdown-body td {
+            border: 1px solid #30363d;
+            padding: 8px 12px;
+        }
+        .markdown-body th {
+            background-color: #161b22;
+            font-weight: 600;
+        }
+        .markdown-body img {
+            max-width: 100%;
+            border-radius: 6px;
+        }
+
+        /* Table de code avec numéros de ligne */
+        .code-table {
+            border-collapse: collapse;
+            width: 100%;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .code-line-num {
+            width: 1%;
+            min-width: 48px;
+            padding: 0 12px;
+            text-align: right;
+            color: #484f58;
+            user-select: none;
+            vertical-align: top;
+            border-right: 1px solid #21262d;
+        }
+        .code-line-num:hover {
+            color: #c9d1d9;
+        }
+        .code-line-content {
+            padding: 0 16px;
+            white-space: pre;
+            color: #c9d1d9;
+        }
+        .code-row:hover {
+            background-color: rgba(56, 139, 253, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-gh-bg text-gh-text min-h-screen flex flex-col overflow-x-hidden selection:bg-gh-accent selection:text-gh-bg">
+
+    <!-- Barre de navigation supérieure -->
+    <header class="bg-gh-surface border-b border-gh-border sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            
+            <!-- Logo & Titre -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-gh-bg border border-gh-border flex items-center justify-center text-gh-accent shadow-sm">
+                        <i class="fa-brands fa-github text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base text-white tracking-tight leading-none">GitExplorer</h1>
+                        <span class="text-[11px] text-gh-muted">Navigateur de code source</span>
+                    </div>
+                </div>
+
+                <!-- Bouton menu mobile pour l'arborescence -->
+                <button id="mobile-tree-toggle" class="lg:hidden px-3 py-2 rounded-lg bg-gh-bg border border-gh-border text-gh-text hover:bg-gh-hover text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-folder-tree text-gh-accent"></i>
+                    <span>Fichiers</span>
+                </button>
+            </div>
+
+            <!-- Formulaire de recherche de dépôt -->
+            <form id="repo-form" class="flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1">
+                    <span class="absolute inset-y-0 left-3 flex items-center text-gh-muted">
+                        <i class="fa-solid fa-book-bookmark text-sm"></i>
+                    </span>
+                    <input 
+                        type="text" 
+                        id="repo-input" 
+                        placeholder="propriétaire/dépôt (ex: facebook/react) ou URL GitHub..." 
+                        value="facebook/react"
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg pl-9 pr-4 py-2 text-sm text-white placeholder-gh-muted focus:outline-none focus:border-gh-accent focus:ring-1 focus:ring-gh-accent transition"
+                        required
+                    >
+                </div>
+                <button 
+                    type="submit" 
+                    id="load-btn"
+                    class="px-4 py-2 bg-gh-success hover:bg-[#2ea043] text-white font-medium text-sm rounded-lg transition flex items-center justify-center gap-2 shadow-sm shrink-0"
+                >
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>Explorer</span>
+                </button>
+            </form>
+
+            <!-- Contrôles API / Token & Quota -->
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+                <!-- Indicateur de quota API -->
+                <div id="rate-limit-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-xs text-gh-muted" title="Requêtes API GitHub restantes">
+                    <i class="fa-solid fa-gauge-high text-gh-accent"></i>
+                    <span id="rate-limit-text">-- / 60</span>
+                </div>
+
+                <!-- Bouton Token PAT -->
+                <button 
+                    id="toggle-token-btn" 
+                    type="button"
+                    class="px-3 py-2 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-2 transition"
+                    title="Configurer un Personal Access Token (PAT) GitHub"
+                >
+                    <i class="fa-solid fa-key text-gh-warning"></i>
+                    <span>Token API</span>
+                    <span id="token-status-dot" class="w-2 h-2 rounded-full bg-gh-muted"></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panneau dépliable pour le Personal Access Token (PAT) -->
+        <div id="token-panel" class="hidden bg-[#090c10] border-t border-gh-border px-4 py-3">
+            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="text-xs text-gh-muted max-w-2xl">
+                    <strong class="text-gh-text">Augmenter la limite d'API :</strong> Sans authentification, GitHub limite à 60 requêtes/heure. Ajoutez un <em>Personal Access Token</em> (lecture seule) pour passer à 5 000 requêtes/heure. Le token est conservé uniquement dans la mémoire de votre navigateur.
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <input 
+                        type="password" 
+                        id="pat-input" 
+                        placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" 
+                        class="flex-1 sm:w-64 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-gh-accent"
+                    >
+                    <button id="save-token-btn" type="button" class="px-3 py-1.5 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
+                        Appliquer
+                    </button>
+                    <button id="clear-token-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-gh-surface border border-gh-border text-gh-muted hover:text-white text-xs transition">
+                        Effacer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barre de raccourcis rapides -->
+        <div class="bg-gh-bg/60 border-t border-gh-border/60 px-4 py-2 overflow-x-auto">
+            <div class="max-w-[1600px] mx-auto flex items-center gap-2 text-xs whitespace-nowrap">
+                <span class="text-gh-muted font-medium mr-1"><i class="fa-solid fa-bolt text-gh-warning mr-1"></i>Populaires :</span>
+                <button type="button" data-repo="facebook/react" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    facebook/react
+                </button>
+                <button type="button" data-repo="vuejs/core" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    vuejs/core
+                </button>
+                <button type="button" data-repo="tailwindlabs/tailwindcss" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    tailwindlabs/tailwindcss
+                </button>
+                <button type="button" data-repo="torvalds/linux" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    torvalds/linux
+                </button>
+                <button type="button" data-repo="denoland/deno" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    denoland/deno
+                </button>
+                <button type="button" data-repo="sveltejs/svelte" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
+                    sveltejs/svelte
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bandeau d'alerte / Erreurs -->
+    <div id="error-banner" class="hidden max-w-[1600px] w-full mx-auto px-4 pt-4">
+        <div class="bg-gh-danger/15 border border-gh-danger/50 rounded-xl p-4 flex items-start gap-3 text-sm">
+            <i class="fa-solid fa-triangle-exclamation text-gh-danger mt-0.5 text-base"></i>
+            <div class="flex-1">
+                <h3 id="error-title" class="font-semibold text-white">Erreur lors du chargement</h3>
+                <p id="error-message" class="text-gh-text/90 mt-1 text-xs leading-relaxed"></p>
+            </div>
+            <button id="close-error-btn" class="text-gh-muted hover:text-white p-1">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Barre d'informations et métadonnées du dépôt -->
+    <section id="repo-meta-bar" class="hidden border-b border-gh-border bg-gh-surface/40">
+        <div class="max-w-[1600px] mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a id="repo-github-link" href="#" target="_blank" rel="noopener noreferrer" class="text-lg font-bold text-gh-accent hover:underline truncate flex items-center gap-2">
+                        <span id="repo-full-name">facebook/react</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-75"></i>
+                    </a>
+                    <span id="repo-visibility" class="px-2 py-0.5 text-[11px] font-medium rounded-full border border-gh-border text-gh-muted">Public</span>
+                    <span id="repo-lang-badge" class="hidden px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-gh-accent/15 text-gh-accent border border-gh-accent/30">JavaScript</span>
+                </div>
+                <p id="repo-description" class="text-xs sm:text-sm text-gh-muted line-clamp-2 max-w-3xl">
+                    Chargement de la description du dépôt...
+                </p>
+            </div>
+
+            <!-- Compteurs & Sélecteur de branche -->
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <!-- Sélecteur de branche -->
+                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg px-2.5 py-1.5 text-xs">
+                    <i class="fa-solid fa-code-branch text-gh-muted mr-2"></i>
+                    <select id="branch-select" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer pr-2 max-w-[160px]">
+                        <option value="main">main</option>
+                    </select>
+                </div>
+
+                <!-- Étoiles -->
+                <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
+                    <i class="fa-regular fa-star text-gh-warning"></i>
+                    <span class="text-gh-muted">Stars</span>
+                    <span id="repo-stars" class="font-semibold text-white">0</span>
+                </div>
+
+                <!-- Forks -->
+                <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
+                    <i class="fa-solid fa-code-fork text-gh-accent"></i>
+                    <span class="text-gh-muted">Forks</span>
+                    <span id="repo-forks" class="font-semibold text-white">0</span>
+                </div>
+
+                <!-- Issues -->
+                <div class="hidden sm:flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
+                    <i class="fa-regular fa-circle-dot text-gh-success"></i>
+                    <span class="text-gh-muted">Issues</span>
+                    <span id="repo-issues" class="font-semibold text-white">0</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Zone principale : Barre latérale (Arborescence) + Visionneuse de code -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row relative">
+        
+        <!-- Barre latérale : Arborescence des fichiers -->
+        <aside id="sidebar-tree" class="hidden lg:flex flex-col w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-gh-border bg-gh-surface/30 shrink-0 lg:h-[calc(100vh-175px)] lg:sticky lg:top-[175px]">
+            
+            <!-- Recherche de fichier dans l'arborescence -->
+            <div class="p-3 border-b border-gh-border space-y-2">
+                <div class="relative">
+                    <i class="fa-solid fa-filter absolute left-3 top-1/2 -translate-y-1/2 text-gh-muted text-xs"></i>
+                    <input 
+                        type="text" 
+                        id="file-filter-input" 
+                        placeholder="Filtrer un fichier par nom..." 
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg pl-8 pr-8 py-1.5 text-xs text-white placeholder-gh-muted focus:outline-none focus:border-gh-accent"
+                    >
+                    <button id="clear-filter-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gh-muted hover:text-white text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-gh-muted px-1">
+                    <span id="tree-stats">0 éléments</span>
+                    <div class="flex items-center gap-2">
+                        <button id="collapse-all-btn" class="hover:text-gh-accent transition" title="Tout réduire">
+                            <i class="fa-solid fa-compress mr-1"></i>Réduire
+                        </button>
+                        <span>•</span>
+                        <button id="view-readme-btn" class="text-gh-accent hover:underline font-medium">
+                            README.md
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conteneur de l'arbre -->
+            <div id="file-tree-container" class="flex-1 overflow-y-auto p-2 text-xs select-none">
+                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
+                    <span>Chargement de l'arborescence...</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Zone de visualisation du contenu -->
+        <section class="flex-1 min-w-0 flex flex-col bg-gh-bg">
+            
+            <!-- Fil d'Ariane (Breadcrumb) & Actions sur le fichier -->
+            <div class="bg-gh-surface border-b border-gh-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <!-- Fil d'Ariane -->
+                <nav id="breadcrumb" class="flex items-center flex-wrap gap-1.5 text-xs sm:text-sm font-mono overflow-x-auto">
+                    <span class="text-gh-accent font-semibold">racine</span>
+                </nav>
+
+                <!-- Métadonnées du fichier actif & Boutons -->
+                <div id="file-actions" class="hidden items-center gap-2 text-xs">
+                    <span id="file-meta-info" class="text-gh-muted hidden sm:inline">0 lignes • 0 Ko</span>
+                    <button id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Copier le contenu">
+                        <i class="fa-regular fa-copy"></i>
+                        <span id="copy-btn-text">Copier</span>
+                    </button>
+                    <a id="raw-file-link" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Voir sur GitHub">
+                        <i class="fa-brands fa-github"></i>
+                        <span class="hidden sm:inline">GitHub</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Conteneur principal d'affichage (Code, Markdown, Image, Dossier ou État vide) -->
+            <div id="viewer-container" class="flex-1 p-4 sm:p-6 overflow-x-auto">
+                <div class="flex flex-col items-center justify-center h-80 text-gh-muted gap-3">
+                    <i class="fa-solid fa-circle-notch fa-spin text-2xl text-gh-accent"></i>
+                    <p class="text-sm">Initialisation de l'explorateur...</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Notification Toast légère -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gh-surface border border-gh-border text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-all">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-gh-success"></i>
+        <span id="toast-message">Action effectuée</span>
+    </div>
+
+    <script>
+        /**
+         * État global de l'application GitExplorer
+         */
+        const state = {
+            owner: 'facebook',
+            repo: 'react',
+            branch: 'main',
+            defaultBranch: 'main',
+            token: '',
+            repoData: null,
+            branches: [],
+            flatTree: [],
+            treeMap: {},
+            expandedFolders: new Set(),
+            currentPath: '',
+            currentRawContent: '',
+            filterQuery: '',
+            isTruncated: false
+        };
+
+        // Références DOM
+        const els = {
+            repoForm: document.getElementById('repo-form'),
+            repoInput: document.getElementById('repo-input'),
+            loadBtn: document.getElementById('load-btn'),
+            quickRepoBtns: document.querySelectorAll('.quick-repo-btn'),
+            toggleTokenBtn: document.getElementById('toggle-token-btn'),
+            tokenPanel: document.getElementById('token-panel'),
+            patInput: document.getElementById('pat-input'),
+            saveTokenBtn: document.getElementById('save-token-btn'),
+            clearTokenBtn: document.getElementById('clear-token-btn'),
+            tokenStatusDot: document.getElementById('token-status-dot'),
+            rateLimitText: document.getElementById('rate-limit-text'),
+            errorBanner: document.getElementById('error-banner'),
+            errorTitle: document.getElementById('error-title'),
+            errorMessage: document.getElementById('error-message'),
+            closeErrorBtn: document.getElementById('close-error-btn'),
+            repoMetaBar: document.getElementById('repo-meta-bar'),
+            repoGithubLink: document.getElementById('repo-github-link'),
+            repoFullName: document.getElementById('repo-full-name'),
+            repoVisibility: document.getElementById('repo-visibility'),
+            repoLangBadge: document.getElementById('repo-lang-badge'),
+            repoDescription: document.getElementById('repo-description'),
+            branchSelect: document.getElementById('branch-select'),
+            repoStars: document.getElementById('repo-stars'),
+            repoForks: document.getElementById('repo-forks'),
+            repoIssues: document.getElementById('repo-issues'),
+            mobileTreeToggle: document.getElementById('mobile-tree-toggle'),
+            sidebarTree: document.getElementById('sidebar-tree'),
+            fileFilterInput: document.getElementById('file-filter-input'),
+            clearFilterBtn: document.getElementById('clear-filter-btn'),
+            treeStats: document.getElementById('tree-stats'),
+            collapseAllBtn: document.getElementById('collapse-all-btn'),
+            viewReadmeBtn: document.getElementById('view-readme-btn'),
+            fileTreeContainer: document.getElementById('file-tree-container'),
+            breadcrumb: document.getElementById('breadcrumb'),
+            fileActions: document.getElementById('file-actions'),
+            fileMetaInfo: document.getElementById('file-meta-info'),
+            copyCodeBtn: document.getElementById('copy-code-btn'),
+            copyBtnText: document.getElementById('copy-btn-text'),
+            rawFileLink: document.getElementById('raw-file-link'),
+            viewerContainer: document.getElementById('viewer-container'),
+            toast: document.getElementById('toast'),
+            toastMessage: document.getElementById('toast-message')
+        };
+
+        /**
+         * Effectue un appel à l'API GitHub avec gestion des en-têtes, du token et des quotas
+         */
+        async function githubFetch(url) {
+            const headers = {
+                'Accept': 'application/vnd.github.v3+json'
+            };
+            if (state.token) {
+                headers['Authorization'] = `Bearer ${state.token}`;
+            }
+
+            const response = await fetch(url, { headers });
+
+            // Mise à jour du compteur de quota API depuis les en-têtes
+            const remaining = response.headers.get('X-RateLimit-Remaining');
+            const limit = response.headers.get('X-RateLimit-Limit');
+            if (remaining !== null && limit !== null) {
+                els.rateLimitText.textContent = `${remaining} / ${limit}`;
+                if (parseInt(remaining, 10) < 10) {
+                    els.rateLimitText.classList.add('text-gh-danger', 'font-bold');
+                } else {
+                    els.rateLimitText.classList.remove('text-gh-danger', 'font-bold');
+                }
+            }
+
+            if (!response.ok) {
+                if (response.status === 404) {
+                    throw new Error(`Ressource introuvable (404). Vérifiez que le dépôt "${state.owner}/${state.repo}" existe et qu'il est public.`);
+                }
+                if (response.status === 403 || response.status === 429) {
+                    const resetTime = response.headers.get('X-RateLimit-Reset');
+                    let resetMsg = '';
+                    if (resetTime) {
+                        const date = new Date(parseInt(resetTime, 10) * 1000);
+                        resetMsg = ` Réinitialisation prévue à ${date.toLocaleTimeString('fr-FR')}.`;
+                    }
+                    throw new Error(`Limite de requêtes API GitHub atteinte (${response.status}). Ajoutez un Personal Access Token (bouton "Token API" en haut à droite) pour augmenter votre quota.${resetMsg}`);
+                }
+                if (response.status === 401) {
+                    throw new Error(`Token API invalide ou expiré (401). Veuillez vérifier ou effacer votre Personal Access Token.`);
+                }
+                throw new Error(`Erreur API GitHub (${response.status}) : ${response.statusText}`);
+            }
+
+            return response.json();
+        }
+
+        /**
+         * Analyse la saisie utilisateur ("owner/repo" ou URL GitHub complète)
+         */
+        function parseRepoInput(input) {
+            const cleaned = input.trim().replace(/\/+$/, '');
+            // Gestion des URLs https://github.com/owner/repo
+            const urlMatch = cleaned.match(/github\.com\/([^\/]+)\/([^\/]+)/i);
+            if (urlMatch) {
+                return { owner: urlMatch[1], repo: urlMatch[2].replace(/\.git$/, '') };
+            }
+            // Gestion du format owner/repo
+            const parts = cleaned.split('/');
+            if (parts.length >= 2 && parts[0] && parts[1]) {
+                return { owner: parts[0], repo: parts[1] };
+            }
+            return null;
+        }
+
+        /**
+         * Formate les grands nombres (ex: 224500 -> 224,5k)
+         */
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1).replace('.', ',') + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1).replace('.', ',') + 'k';
+            return num.toString();
+        }
+
+        /**
+         * Formate la taille d'un fichier en octets
+         */
+        function formatBytes(bytes) {
+            if (!bytes && bytes !== 0) return '';
+            if (bytes < 1024) return `${bytes} o`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+        }
+
+        /**
+         * Décode une chaîne Base64 en UTF-8 proprement (gère les accents et emojis)
+         */
+        function decodeBase64Utf8(base64Str) {
+            const cleanBase64 = base64Str.replace(/\s/g, '');
+            const binaryStr = atob(cleanBase64);
+            const bytes = new Uint8Array(binaryStr.length);
+            for (let i = 0; i < binaryStr.length; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
+            }
+            return new TextDecoder('utf-8').decode(bytes);
+        }
+
+        /**
+         * Échappe les caractères HTML spéciaux
+         */
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Affiche une bannière d'erreur explicite
+         */
+        function showError(title, message) {
+            els.errorTitle.textContent = title;
+            els.errorMessage.textContent = message;
+            els.errorBanner.classList.remove('hidden');
+        }
+
+        function hideError() {
+            els.errorBanner.classList.add('hidden');
+        }
+
+        /**
+         * Affiche une notification toast temporaire
+         */
+        function showToast(message) {
+            els.toastMessage.textContent = message;
+            els.toast.classList.remove('hidden');
+            els.toast.classList.add('flex');
+            setTimeout(() => {
+                els.toast.classList.add('hidden');
+                els.toast.classList.remove('flex');
+            }, 2600);
+        }
+
+        /**
+         * Charge un dépôt complet (métadonnées, branches, arborescence, README)
+         */
+        async function loadRepository(owner, repo, targetBranch = null) {
+            hideError();
+            state.owner = owner;
+            state.repo = repo;
+            state.expandedFolders.clear();
+            state.filterQuery = '';
+            els.fileFilterInput.value = '';
+            els.clearFilterBtn.classList.add('hidden');
+
+            // État de chargement UI
+            els.loadBtn.disabled = true;
+            els.loadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Chargement...</span>`;
+            els.fileTreeContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
+                    <span>Récupération de l'arborescence...</span>
+                </div>
+            `;
+
+            try {
+                // 1. Récupération des métadonnées du dépôt
+                const repoData = await githubFetch(`https://api.github.com/repos/${owner}/${repo}`);
+                state.repoData = repoData;
+                state.defaultBranch = repoData.default_branch;
+                state.branch = targetBranch || repoData.default_branch;
+
+                // Mise à jour de la barre de métadonnées
+                els.repoFullName.textContent = repoData.full_name;
+                els.repoGithubLink.href = repoData.html_url;
+                els.repoDescription.textContent = repoData.description || 'Aucune description fournie pour ce dépôt.';
+                els.repoStars.textContent = formatNumber(repoData.stargazers_count);
+                els.repoForks.textContent = formatNumber(repoData.forks_count);
+                els.repoIssues.textContent = formatNumber(repoData.open_issues_count);
+
+                if (repoData.language) {
+                    els.repoLangBadge.textContent = repoData.language;
+                    els.repoLangBadge.classList.remove('hidden');
+                } else {
+                    els.repoLangBadge.classList.add('hidden');
+                }
+                els.repoMetaBar.classList.remove('hidden');
+
+                // 2. Récupération de la liste des branches (en parallèle avec l'arbre)
+                const [branchesData, treeData] = await Promise.all([
+                    githubFetch(`https://api.github.com/repos/${owner}/${repo}/branches?per_page=100`),
+                    githubFetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(state.branch)}?recursive=1`)
+                ]);
+
+                state.branches = branchesData;
+                renderBranchSelector();
+
+                state.flatTree = treeData.tree || [];
+                state.isTruncated = !!treeData.truncated;
+                buildTreeStructure(state.flatTree);
+                renderFileTree();
+
+                // 3. Affichage automatique du README.md s'il existe à la racine
+                await loadRootReadme();
+
+            } catch (err) {
+                showError('Impossible de charger le dépôt', err.message);
+                els.fileTreeContainer.innerHTML = `
+                    <div class="p-4 text-center text-gh-muted text-xs">
+                        Aucune arborescence disponible.
+                    </div>
+                `;
+            } finally {
+                els.loadBtn.disabled = false;
+                els.loadBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i><span>Explorer</span>`;
+            }
+        }
+
+        /**
+         * Change uniquement de branche sur le dépôt actuel
+         */
+        async function switchBranch(newBranch) {
+            hideError();
+            state.branch = newBranch;
+            state.expandedFolders.clear();
+
+            els.fileTreeContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
+                    <span>Chargement de la branche ${escapeHtml(newBranch)}...</span>
+                </div>
+            `;
+
+            try {
+                const treeData = await githubFetch(`https://api.github.com/repos/${state.owner}/${state.repo}/git/trees/${encodeURIComponent(newBranch)}?recursive=1`);
+                state.flatTree = treeData.tree || [];
+                state.isTruncated = !!treeData.truncated;
+                buildTreeStructure(state.flatTree);
+                renderFileTree();
+                await loadRootReadme();
+            } catch (err) {
+                showError('Erreur lors du changement de branche', err.message);
+            }
+        }
+
+        /**
+         * Remplit le menu déroulant des branches
+         */
+        function renderBranchSelector() {
+            els.branchSelect.innerHTML = '';
+            const branchNames = state.branches.map(b => b.name);
+            if (!branchNames.includes(state.branch)) {
+                branchNames.unshift(state.branch);
+            }
+
+            branchNames.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name === state.defaultBranch ? `${name} (défaut)` : name;
+                opt.className = 'bg-gh-bg text-white';
+                if (name === state.branch) opt.selected = true;
+                els.branchSelect.appendChild(opt);
+            });
+        }
+
+        /**
+         * Construit une hiérarchie imbriquée à partir de la liste plate de l'API Git Trees
+         */
+        function buildTreeStructure(flatItems) {
+            const root = { name: '', path: '', type: 'tree', children: [] };
+            const map = { '': root };
+
+            // Trier d'abord pour garantir la création des parents avant les enfants
+            const sorted = [...flatItems].sort((a, b) => a.path.localeCompare(b.path));
+
+            for (const item of sorted) {
+                const parts = item.path.split('/');
+                const name = parts[parts.length - 1];
+                const parentPath = parts.slice(0, -1).join('/');
+
+                const node = {
+                    name,
+                    path: item.path,
+                    type: item.type, // 'tree' (dossier) ou 'blob' (fichier)
+                    size: item.size || 0,
+                    sha: item.sha,
+                    children: item.type === 'tree' ? [] : null
+                };
+
+                map[item.path] = node;
+                if (map[parentPath] && map[parentPath].children) {
+                    map[parentPath].children.push(node);
+                }
+            }
+
+            // Trier chaque dossier : dossiers d'abord, puis fichiers par ordre alphabétique
+            const sortChildren = (node) => {
+                if (!node.children) return;
+                node.children.sort((a, b) => {
+                    if (a.type !== b.type) {
+                        return a.type === 'tree' ? -1 : 1;
+                    }
+                    return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
+                });
+                node.children.forEach(sortChildren);
+            };
+
+            sortChildren(root);
+            state.treeMap = map;
+
+            const fileCount = flatItems.filter(i => i.type === 'blob').length;
+            const folderCount = flatItems.filter(i => i.type === 'tree').length;
+            els.treeStats.textContent = `${fileCount} fichiers, ${folderCount} dossiers` + (state.isTruncated ? ' (tronqué)' : '');
+        }
+
+        /**
+         * Retourne l'icône et la couleur FontAwesome adaptées à l'extension du fichier
+         */
+        function getFileIcon(filename) {
+            const lower = filename.toLowerCase();
+            if (lower === 'readme.md' || lower.endsWith('.md')) return { icon: 'fa-brands fa-markdown', color: 'text-sky-400' };
+            if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return { icon: 'fa-brands fa-js', color: 'text-yellow-400' };
+            if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return { icon: 'fa-solid fa-code', color: 'text-blue-400' };
+            if (lower.endsWith('.jsx')) return { icon: 'fa-brands fa-react', color: 'text-cyan-400' };
+            if (lower.endsWith('.vue')) return { icon: 'fa-brands fa-vuejs', color: 'text-emerald-400' };
+            if (lower.endsWith('.html') || lower.endsWith('.htm')) return { icon: 'fa-brands fa-html5', color: 'text-orange-500' };
+            if (lower.endsWith('.css') || lower.endsWith('.scss') || lower.endsWith('.less')) return { icon: 'fa-brands fa-css3-alt', color: 'text-indigo-400' };
+            if (lower.endsWith('.py')) return { icon: 'fa-brands fa-python', color: 'text-blue-300' };
+            if (lower.endsWith('.rs')) return { icon: 'fa-brands fa-rust', color: 'text-orange-400' };
+            if (lower.endsWith('.go')) return { icon: 'fa-brands fa-golang', color: 'text-cyan-300' };
+            if (lower.endsWith('.java') || lower.endsWith('.jar')) return { icon: 'fa-brands fa-java', color: 'text-red-400' };
+            if (lower.endsWith('.php')) return { icon: 'fa-brands fa-php', color: 'text-purple-400' };
+            if (lower.endsWith('.json') || lower.endsWith('.yaml') || lower.endsWith('.yml') || lower.endsWith('.toml')) return { icon: 'fa-solid fa-gears', color: 'text-amber-300' };
+            if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.gif') || lower.endsWith('.svg') || lower.endsWith('.webp')) return { icon: 'fa-regular fa-image', color: 'text-pink-400' };
+            if (lower.includes('license')) return { icon: 'fa-solid fa-scale-balanced', color: 'text-amber-400' };
+            if (lower.startsWith('.git') || lower.includes('docker')) return { icon: 'fa-brands fa-git-alt', color: 'text-orange-400' };
+            return { icon: 'fa-regular fa-file-lines', color: 'text-gh-muted' };
+        }
+
+        /**
+         * Affiche l'arborescence (soit hiérarchique, soit filtrée par recherche)
+         */
+        function renderFileTree() {
+            const query = state.filterQuery.trim().toLowerCase();
+            els.fileTreeContainer.innerHTML = '';
+
+            // Mode recherche par nom de fichier
+            if (query) {
+                const matches = state.flatTree
+                    .filter(item => item.type === 'blob' && item.path.toLowerCase().includes(query))
+                    .slice(0, 150);
+
+                if (matches.length === 0) {
+                    els.fileTreeContainer.innerHTML = `
+                        <div class="p-6 text-center text-gh-muted text-xs">
+                            Aucun fichier ne correspond à « <span class="text-white">${escapeHtml(query)}</span> ».
+                        </div>
+                    `;
+                    return;
+                }
+
+                const list = document.createElement('div');
+                list.className = 'space-y-0.5';
+
+                matches.forEach(file => {
+                    const name = file.path.split('/').pop();
+                    const { icon, color } = getFileIcon(name);
+                    const isActive = state.currentPath === file.path;
+
+                    const btn = document.createElement('button');
+                    btn.className = `w-full text-left px-2.5 py-1.5 rounded-md flex items-center gap-2 transition ${isActive ? 'bg-gh-accent/15 text-white font-medium' : 'text-gh-text hover:bg-gh-hover'}`;
+                    btn.innerHTML = `
+                        <i class="${icon} ${color} w-4 text-center shrink-0"></i>
+                        <div class="min-w-0 flex-1">
+                            <div class="truncate text-xs">${escapeHtml(name)}</div>
+                            <div class="truncate text-[10px] text-gh-muted">${escapeHtml(file.path)}</div>
+                        </div>
+                    `;
+                    btn.addEventListener('click', () => {
+                        openFile(file.path);
+                        closeMobileSidebar();
+                    });
+                    list.appendChild(btn);
+                });
+
+                els.fileTreeContainer.appendChild(list);
+                return;
+            }
+
+            // Mode arborescence hiérarchique
+            const rootNode = state.treeMap[''];
+            if (!rootNode || !rootNode.children || rootNode.children.length === 0) {
+                els.fileTreeContainer.innerHTML = `
+                    <div class="p-6 text-center text-gh-muted text-xs">
+                        Ce dépôt semble vide.
+                    </div>
+                `;
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            renderTreeNodes(rootNode.children, 0, fragment);
+            els.fileTreeContainer.appendChild(fragment);
+        }
+
+        /**
+         * Rendu récursif des nœuds visibles de l'arbre
+         */
+        function renderTreeNodes(nodes, depth, container) {
+            nodes.forEach(node => {
+                const isFolder = node.type === 'tree';
+                const isExpanded = state.expandedFolders.has(node.path);
+                const isActive = state.currentPath === node.path;
+
+                const row = document.createElement('button');
+                row.className = `w-full text-left py-1.5 pr-2 rounded-md flex items-center gap-1.5 transition group ${isActive ? 'bg-gh-accent/15 text-white font-medium' : 'text-gh-text hover:bg-gh-hover'}`;
+                row.style.paddingLeft = `${depth * 14 + 8}px`;
+
+                if (isFolder) {
+                    row.innerHTML = `
+                        <i class="fa-solid fa-chevron-right text-[10px] text-gh-muted w-3 text-center transition-transform ${isExpanded ? 'rotate-90' : ''}"></i>
+                        <i class="fa-solid ${isExpanded ? 'fa-folder-open' : 'fa-folder'} text-gh-accent w-4 text-center shrink-0"></i>
+                        <span class="truncate">${escapeHtml(node.name)}</span>
+                    `;
+                    row.addEventListener('click', () => {
+                        if (state.expandedFolders.has(node.path)) {
+                            state.expandedFolders.delete(node.path);
+                        } else {
+                            state.expandedFolders.add(node.path);
+                        }
+                        renderFileTree();
+                        renderFolderOverview(node.path);
+                    });
+                } else {
+                    const { icon, color } = getFileIcon(node.name);
+                    row.innerHTML = `
+                        <span class="w-3 shrink-0"></span>
+                        <i class="${icon} ${color} w-4 text-center shrink-0"></i>
+                        <span class="truncate flex-1">${escapeHtml(node.name)}</span>
+                    `;
+                    row.addEventListener('click', () => {
+                        openFile(node.path);
+                        closeMobileSidebar();
+                    });
+                }
+
+                container.appendChild(row);
+
+                if (isFolder && isExpanded && node.children) {
+                    renderTreeNodes(node.children, depth + 1, container);
+                }
+            });
+        }
+
+        /**
+         * Déplie tous les dossiers parents d'un chemin donné
+         */
+        function expandParents(filePath) {
+            const parts = filePath.split('/');
+            let acc = '';
+            for (let i = 0; i < parts.length - 1; i++) {
+                acc = acc ? `${acc}/${parts[i]}` : parts[i];
+                state.expandedFolders.add(acc);
+            }
+        }
+
+        /**
+         * Met à jour le fil d'Ariane (Breadcrumb)
+         */
+        function updateBreadcrumb(path) {
+            els.breadcrumb.innerHTML = '';
+
+            // Bouton racine (nom du dépôt)
+            const rootBtn = document.createElement('button');
+            rootBtn.className = 'text-gh-accent hover:underline font-semibold';
+            rootBtn.textContent = state.repo;
+            rootBtn.addEventListener('click', () => renderFolderOverview(''));
+            els.breadcrumb.appendChild(rootBtn);
+
+            if (!path) return;
+
+            const parts = path.split('/');
+            let currentAcc = '';
+
+            parts.forEach((part, index) => {
+                const sep = document.createElement('span');
+                sep.className = 'text-gh-muted';
+                sep.textContent = '/';
+                els.breadcrumb.appendChild(sep);
+
+                currentAcc = currentAcc ? `${currentAcc}/${part}` : part;
+                const targetPath = currentAcc;
+                const isLast = index === parts.length - 1;
+
+                if (isLast) {
+                    const span = document.createElement('span');
+                    span.className = 'text-white font-semibold';
+                    span.textContent = part;
+                    els.breadcrumb.appendChild(span);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.className = 'text-gh-accent hover:underline';
+                    btn.textContent = part;
+                    btn.addEventListener('click', () => {
+                        state.expandedFolders.add(targetPath);
+                        renderFileTree();
+                        renderFolderOverview(targetPath);
+                    });
+                    els.breadcrumb.appendChild(btn);
+                }
+            });
+        }
+
+        /**
+         * Affiche le contenu d'un dossier dans la zone principale (comme sur GitHub)
+         */
+        function renderFolderOverview(folderPath) {
+            state.currentPath = folderPath;
+            state.currentRawContent = '';
+            els.fileActions.classList.add('hidden');
+            els.fileActions.classList.remove('flex');
+            updateBreadcrumb(folderPath);
+            renderFileTree();
+
+            const folderNode = state.treeMap[folderPath];
+            if (!folderNode || !folderNode.children) return;
+
+            const rowsHtml = folderNode.children.map(child => {
+                const isFolder = child.type === 'tree';
+                const { icon, color } = isFolder
+                    ? { icon: 'fa-solid fa-folder', color: 'text-gh-accent' }
+                    : getFileIcon(child.name);
+
+                return `
+                    <tr class="border-b border-gh-border/60 hover:bg-gh-hover/70 transition cursor-pointer folder-item-row" data-path="${escapeHtml(child.path)}" data-type="${child.type}">
+                        <td class="py-2.5 px-4 flex items-center gap-2.5 text-sm">
+                            <i class="${icon} ${color} w-4 text-center"></i>
+                            <span class="text-gh-text hover:text-gh-accent font-medium">${escapeHtml(child.name)}</span>
+                        </td>
+                        <td class="py-2.5 px-4 text-right text-xs text-gh-muted font-mono">
+                            ${isFolder ? 'Dossier' : formatBytes(child.size)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            els.viewerContainer.innerHTML = `
+                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-surface/40">
+                    <div class="bg-gh-surface px-4 py-2.5 border-b border-gh-border flex items-center justify-between text-xs text-gh-muted">
+                        <span><i class="fa-regular fa-folder-open mr-2 text-gh-accent"></i>Contenu du dossier <strong>${escapeHtml(folderPath || '/')}</strong></span>
+                        <span>${folderNode.children.length} éléments</span>
+                    </div>
+                    <table class="w-full text-left border-collapse">
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+
+            // Écouteurs de clic sur les lignes du dossier
+            els.viewerContainer.querySelectorAll('.folder-item-row').forEach(row => {
+                row.addEventListener('click', () => {
+                    const p = row.getAttribute('data-path');
+                    const t = row.getAttribute('data-type');
+                    if (t === 'tree') {
+                        state.expandedFolders.add(p);
+                        renderFolderOverview(p);
+                    } else {
+                        openFile(p);
+                    }
+                });
+            });
+        }
+
+        /**
+         * Recherche et affiche le README.md à la racine du dépôt
+         */
+        async function loadRootReadme() {
+            const readmeItem = state.flatTree.find(item =>
+                item.type === 'blob' && /^readme(\.(md|markdown|txt))?$/i.test(item.path)
+            );
+
+            if (readmeItem) {
+                await openFile(readmeItem.path);
+            } else {
+                renderFolderOverview('');
+            }
+        }
+
+        /**
+         * Charge et affiche un fichier (Code avec coloration, Markdown rendu ou Image)
+         */
+        async function openFile(filePath) {
+            hideError();
+            state.currentPath = filePath;
+            expandParents(filePath);
+            renderFileTree();
+            updateBreadcrumb(filePath);
+
+            els.viewerContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-64 text-gh-muted gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
+                    <span class="text-xs">Chargement de ${escapeHtml(filePath)}...</span>
+                </div>
+            `;
+
+            try {
+                const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+                const fileData = await githubFetch(
+                    `https://api.github.com/repos/${state.owner}/${state.repo}/contents/${encodedPath}?ref=${encodeURIComponent(state.branch)}`
+                );
+
+                els.rawFileLink.href = fileData.html_url || `https://github.com/${state.owner}/${state.repo}/blob/${state.branch}/${filePath}`;
+                els.fileActions.classList.remove('hidden');
+                els.fileActions.classList.add('flex');
+
+                const lowerName = fileData.name.toLowerCase();
+                const isImage = /\.(png|jpg|jpeg|gif|webp|svg|ico)$/i.test(lowerName);
+                const isMarkdown = /\.(md|markdown)$/i.test(lowerName);
+
+                // Cas 1 : Fichier image
+                if (isImage && fileData.download_url) {
+                    state.currentRawContent = '';
+                    els.copyCodeBtn.classList.add('hidden');
+                    els.fileMetaInfo.textContent = `Image • ${formatBytes(fileData.size)}`;
+
+                    els.viewerContainer.innerHTML = `
+                        <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-surface/30">
+                            <div class="bg-gh-surface px-4 py-2 border-b border-gh-border text-xs text-gh-muted flex justify-between">
+                                <span>Aperçu de l'image</span>
+                                <span>${formatBytes(fileData.size)}</span>
+                            </div>
+                            <div class="p-8 flex items-center justify-center bg-[#090c10]">
+                                <img src="${fileData.download_url}" alt="${escapeHtml(fileData.name)}" class="max-h-[70vh] rounded-lg shadow-md border border-gh-border">
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Cas 2 : Fichier trop volumineux (> 1 Mo via API Contents)
+                if (!fileData.content && fileData.encoding !== 'base64') {
+                    state.currentRawContent = '';
+                    els.copyCodeBtn.classList.add('hidden');
+                    els.fileMetaInfo.textContent = formatBytes(fileData.size);
+
+                    els.viewerContainer.innerHTML = `
+                        <div class="border border-gh-border rounded-xl p-8 text-center bg-gh-surface/30 space-y-3">
+                            <i class="fa-solid fa-file-zipper text-3xl text-gh-warning"></i>
+                            <h3 class="text-white font-semibold">Fichier volumineux ou binaire (${formatBytes(fileData.size)})</h3>
+                            <p class="text-xs text-gh-muted max-w-md mx-auto">
+                                L'API GitHub ne permet pas d'afficher directement les fichiers de plus de 1 Mo ou les archives binaires.
+                            </p>
+                            <a href="${fileData.html_url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
+                                <i class="fa-brands fa-github"></i>
+                                <span>Ouvrir sur GitHub</span>
+                            </a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Décodage du texte UTF-8
+                const decodedText = decodeBase64Utf8(fileData.content);
+                state.currentRawContent = decodedText;
+                els.copyCodeBtn.classList.remove('hidden');
+
+                const linesCount = decodedText.split('\n').length;
+                els.fileMetaInfo.textContent = `${linesCount} lignes • ${formatBytes(fileData.size)}`;
+
+                // Cas 3 : Fichier Markdown (rendu HTML propre + bascule Code brut)
+                if (isMarkdown) {
+                    renderMarkdownView(fileData.name, decodedText);
+                    return;
+                }
+
+                // Cas 4 : Fichier code source avec coloration syntaxique & numéros de ligne
+                renderCodeView(fileData.name, decodedText);
+
+            } catch (err) {
+                showError('Impossible de lire le fichier', err.message);
+                els.viewerContainer.innerHTML = `
+                    <div class="p-8 text-center text-gh-muted text-sm">
+                        Une erreur est survenue lors du chargement de ce fichier.
+                    </div>
+                `;
+            }
+        }
+
+        /**
+         * Rendu d'un fichier Markdown avec bouton pour basculer entre Aperçu et Code source
+         */
+        function renderMarkdownView(filename, rawMarkdown) {
+            const parsedHtml = marked.parse(rawMarkdown);
+
+            els.viewerContainer.innerHTML = `
+                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-bg">
+                    <div class="bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-xs font-medium text-white">
+                            <i class="fa-brands fa-markdown text-sky-400"></i>
+                            <span>${escapeHtml(filename)}</span>
+                        </div>
+                        <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
+                            <button id="md-preview-tab" class="px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium">Aperçu</button>
+                            <button id="md-source-tab" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-white">Code</button>
+                        </div>
+                    </div>
+                    <div id="md-preview-content" class="p-6 sm:p-8 markdown-body max-w-4xl">
+                        ${parsedHtml}
+                    </div>
+                    <div id="md-source-content" class="hidden overflow-x-auto py-3"></div>
+                </div>
+            `;
+
+            // Coloration des blocs de code à l'intérieur du Markdown
+            els.viewerContainer.querySelectorAll('#md-preview-content pre code').forEach(block => {
+                hljs.highlightElement(block);
+            });
+
+            // Préparation de la vue code brut
+            const sourceContainer = document.getElementById('md-source-content');
+            sourceContainer.appendChild(buildCodeTable(filename, rawMarkdown));
+
+            const previewTab = document.getElementById('md-preview-tab');
+            const sourceTab = document.getElementById('md-source-tab');
+            const previewContent = document.getElementById('md-preview-content');
+
+            previewTab.addEventListener('click', () => {
+                previewContent.classList.remove('hidden');
+                sourceContainer.classList.add('hidden');
+                previewTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium';
+                sourceTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white';
+            });
+
+            sourceTab.addEventListener('click', () => {
+                previewContent.classList.add('hidden');
+                sourceContainer.classList.remove('hidden');
+                sourceTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium';
+                previewTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white';
+            });
+        }
+
+        /**
+         * Rendu d'un fichier de code avec Highlight.js et numéros de ligne
+         */
+        function renderCodeView(filename, codeText) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'border border-gh-border rounded-xl overflow-hidden bg-gh-bg';
+
+            const header = document.createElement('div');
+            header.className = 'bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between text-xs text-gh-muted';
+            const { icon, color } = getFileIcon(filename);
+            header.innerHTML = `
+                <div class="flex items-center gap-2 text-white font-medium">
+                    <i class="${icon} ${color}"></i>
+                    <span>${escapeHtml(filename)}</span>
+                </div>
+                <span>UTF-8</span>
+            `;
+
+            const scrollBox = document.createElement('div');
+            scrollBox.className = 'overflow-x-auto py-3';
+            scrollBox.appendChild(buildCodeTable(filename, codeText));
+
+            wrapper.appendChild(header);
+            wrapper.appendChild(scrollBox);
+
+            els.viewerContainer.innerHTML = '';
+            els.viewerContainer.appendChild(wrapper);
+        }
+
+        /**
+         * Construit une table HTML ligne par ligne avec coloration syntaxique Highlight.js
+         */
+        function buildCodeTable(filename, codeText) {
+            const ext = filename.split('.').pop().toLowerCase();
+            let highlightedHtml = '';
+
+            try {
+                if (hljs.getLanguage(ext)) {
+                    highlightedHtml = hljs.highlight(codeText, { language: ext, ignoreIllegals: true }).value;
+                } else {
+                    highlightedHtml = hljs.highlightAuto(codeText).value;
+                }
+            } catch (e) {
+                highlightedHtml = escapeHtml(codeText);
+            }
+
+            const lines = highlightedHtml.split('\n');
+            const table = document.createElement('table');
+            table.className = 'code-table';
+
+            const tbody = document.createElement('tbody');
+            lines.forEach((lineHtml, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'code-row';
+
+                const tdNum = document.createElement('td');
+                tdNum.className = 'code-line-num';
+                tdNum.textContent = idx + 1;
+
+                const tdCode = document.createElement('td');
+                tdCode.className = 'code-line-content';
+                tdCode.innerHTML = lineHtml || ' ';
+
+                tr.appendChild(tdNum);
+                tr.appendChild(tdCode);
+                tbody.appendChild(tr);
+            });
+
+            table.appendChild(tbody);
+            return table;
+        }
+
+        /**
+         * Ferme la barre latérale sur mobile après sélection d'un fichier
+         */
+        function closeMobileSidebar() {
+            if (window.innerWidth < 1024) {
+                els.sidebarTree.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // Écouteurs d'événements
+        // ==========================================
+
+        // Soumission du formulaire de dépôt
+        els.repoForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const parsed = parseRepoInput(els.repoInput.value);
+            if (!parsed) {
+                showError('Format invalide', 'Veuillez saisir un dépôt au format "propriétaire/dépôt" (ex: facebook/react) ou une URL GitHub valide.');
+                return;
+            }
+            loadRepository(parsed.owner, parsed.repo);
+        });
+
+        // Boutons de raccourcis rapides
+        els.quickRepoBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const repoFull = btn.getAttribute('data-repo');
+                els.repoInput.value = repoFull;
+                const parsed = parseRepoInput(repoFull);
+                if (parsed) {
+                    loadRepository(parsed.owner, parsed.repo);
+                }
+            });
+        });
+
+        // Changement de branche
+        els.branchSelect.addEventListener('change', (e) => {
+            switchBranch(e.target.value);
+        });
+
+        // Gestion du panneau Token PAT
+        els.toggleTokenBtn.addEventListener('click', () => {
+            els.tokenPanel.classList.toggle('hidden');
+        });
+
+        els.saveTokenBtn.addEventListener('click', () => {
+            const val = els.patInput.value.trim();
+            state.token = val;
+            if (val) {
+                els.tokenStatusDot.classList.remove('bg-gh-muted');
+                els.tokenStatusDot.classList.add('bg-gh-success');
+                showToast('Token API appliqué (quota étendu activé)');
+            } else {
+                els.tokenStatusDot.classList.remove('bg-gh-success');
+                els.tokenStatusDot.classList.add('bg-gh-muted');
+            }
+            els.tokenPanel.classList.add('hidden');
+            loadRepository(state.owner, state.repo, state.branch);
+        });
+
+        els.clearTokenBtn.addEventListener('click', () => {
+            state.token = '';
+            els.patInput.value = '';
+            els.tokenStatusDot.classList.remove('bg-gh-success');
+            els.tokenStatusDot.classList.add('bg-gh-muted');
+            showToast('Token API effacé');
+        });
+
+        // Filtrage des fichiers dans l'arborescence
+        els.fileFilterInput.addEventListener('input', (e) => {
+            state.filterQuery = e.target.value;
+            if (state.filterQuery) {
+                els.clearFilterBtn.classList.remove('hidden');
+            } else {
+                els.clearFilterBtn.classList.add('hidden');
+            }
+            renderFileTree();
+        });
+
+        els.clearFilterBtn.addEventListener('click', () => {
+            state.filterQuery = '';
+            els.fileFilterInput.value = '';
+            els.clearFilterBtn.classList.add('hidden');
+            renderFileTree();
+        });
+
+        // Réduire tous les dossiers
+        els.collapseAllBtn.addEventListener('click', () => {
+            state.expandedFolders.clear();
+            renderFileTree();
+        });
+
+        // Raccourci vers le README.md
+        els.viewReadmeBtn.addEventListener('click', () => {
+            loadRootReadme();
+            closeMobileSidebar();
+        });
+
+        // Copie du code dans le presse-papiers (compatible iFrame)
+        els.copyCodeBtn.addEventListener('click', () => {
+            if (!state.currentRawContent) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = state.currentRawContent;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                els.copyBtnText.textContent = 'Copié !';
+                showToast('Code copié dans le presse-papiers');
+                setTimeout(() => {
+                    els.copyBtnText.textContent = 'Copier';
+                }, 2000);
+            } catch (err) {
+                showToast('Impossible de copier automatiquement');
+            }
+            document.body.removeChild(textarea);
+        });
+
+        // Bascule mobile de la barre latérale
+        els.mobileTreeToggle.addEventListener('click', () => {
+            els.sidebarTree.classList.toggle('hidden');
+            els.sidebarTree.classList.toggle('flex');
+        });
+
+        // Fermeture de la bannière d'erreur
+        els.closeErrorBtn.addEventListener('click', hideError);
+
+        // Initialisation au chargement de la page avec facebook/react
+        window.addEventListener('DOMContentLoaded', () => {
+            loadRepository('facebook', 'react');
+        });
+    </script>
+</body>
+</html>
