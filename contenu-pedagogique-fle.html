@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitExplorer — Navigateur de Dépôts GitHub</title>
     
-    <!-- Ce fichier est basé sur une génération Gemini avec les prompts:
+     <!-- Ce fichier est basé sur une génération Gemini avec les prompts:
     1. genere une page web permettant de naviguer dans un repository github
+    2. modifier le code pour que si un fichier a une extension .ppsx ou .pdf
+    son contenu soit affiché
     -->
 
     <!-- Tailwind CSS -->
@@ -27,7 +29,16 @@
     <!-- Marked.js pour le rendu Markdown -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
+    <!-- PDF.js pour le rendu natif des fichiers PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <!-- JSZip pour l'extraction côté client des archives OpenXML (.ppsx / .pptx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
     <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -165,6 +176,14 @@
         }
         .code-row:hover {
             background-color: rgba(56, 139, 253, 0.08);
+        }
+
+        /* Styles pour les diapositives PPSX / PPTX */
+        .slide-stage-16-9 {
+            aspect-ratio: 16 / 9;
+        }
+        .ppsx-bullet-list li::marker {
+            color: #58a6ff;
         }
     </style>
 </head>
@@ -414,6 +433,10 @@
                         <i class="fa-regular fa-copy"></i>
                         <span id="copy-btn-text">Copier</span>
                     </button>
+                    <a id="download-file-btn" href="#" download class="hidden px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text items-center gap-1.5 transition" title="Télécharger le fichier brut">
+                        <i class="fa-solid fa-download text-gh-accent"></i>
+                        <span class="hidden sm:inline">Télécharger</span>
+                    </a>
                     <a id="raw-file-link" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Voir sur GitHub">
                         <i class="fa-brands fa-github"></i>
                         <span class="hidden sm:inline">GitHub</span>
@@ -455,7 +478,21 @@
             currentPath: '',
             currentRawContent: '',
             filterQuery: '',
-            isTruncated: false
+            isTruncated: false,
+            activeObjectUrls: [],
+            pdfState: {
+                doc: null,
+                pageNum: 1,
+                numPages: 0,
+                scale: 1.25,
+                fitWidth: true,
+                rendering: false
+            },
+            ppsxState: {
+                slides: [],
+                currentIndex: 0,
+                viewMode: 'slideshow' // 'slideshow' | 'outline'
+            }
         };
 
         // Références DOM
@@ -498,6 +535,7 @@
             fileMetaInfo: document.getElementById('file-meta-info'),
             copyCodeBtn: document.getElementById('copy-code-btn'),
             copyBtnText: document.getElementById('copy-btn-text'),
+            downloadFileBtn: document.getElementById('download-file-btn'),
             rawFileLink: document.getElementById('raw-file-link'),
             viewerContainer: document.getElementById('viewer-container'),
             toast: document.getElementById('toast'),
@@ -505,15 +543,69 @@
         };
 
         /**
-         * Effectue un appel à l'API GitHub avec gestion des en-têtes, du token et des quotas
+         * Libère les URLs Blob temporaires créées pour les PDF ou les médias PPSX
          */
-        async function githubFetch(url) {
-            const headers = {
-                'Accept': 'application/vnd.github.v3+json'
-            };
-            if (state.token) {
-                headers['Authorization'] = `Bearer ${state.token}`;
+        function cleanupObjectUrls() {
+            if (state.activeObjectUrls && state.activeObjectUrls.length > 0) {
+                state.activeObjectUrls.forEach(url => {
+                    try { URL.revokeObjectURL(url); } catch (e) {}
+                });
+                state.activeObjectUrls = [];
             }
+        }
+
+        /**
+         * Convertit une chaîne Base64 en ArrayBuffer binaire
+         */
+        function base64ToArrayBuffer(base64Str) {
+            const cleanBase64 = base64Str.replace(/\s/g, '');
+            const binaryStr = atob(cleanBase64);
+            const len = binaryStr.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        /**
+         * Récupère le contenu binaire (ArrayBuffer) d'un fichier du dépôt GitHub
+         * Contourne la limite de 1 Mo de l'API Contents grâce à l'API Git Blobs ou raw.githubusercontent.com
+         */
+        async function fetchBinaryFileArrayBuffer(filePath, fileMetaFromContents = null) {
+            const treeNode = state.treeMap[filePath];
+            const sha = (fileMetaFromContents && fileMetaFromContents.sha) || (treeNode && treeNode.sha);
+
+            // Méthode 1 : Si le contenu Base64 est déjà présent dans la réponse Contents API
+            if (fileMetaFromContents && fileMetaFromContents.content && fileMetaFromContents.encoding === 'base64') {
+                return base64ToArrayBuffer(fileMetaFromContents.content);
+            }
+
+            // Méthode 2 : Git Blob API (accepte jusqu'à 100 Mo et supporte le token d'authentification)
+            if (sha) {
+                try {
+                    const blobData = await githubFetch(
+                        `https://api.github.com/repos/${state.owner}/${state.repo}/git/blobs/${encodeURIComponent(sha)}`
+                    );
+                    if (blobData && blobData.content && blobData.encoding === 'base64') {
+                        return base64ToArrayBuffer(blobData.content);
+                    }
+                } catch (blobErr) {
+                    console.warn('Repli vers download_url suite à erreur Git Blob API:', blobErr);
+                }
+            }
+
+            // Méthode 3 : Repli direct via download_url ou raw.githubusercontent.com
+            const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+            const rawUrl = (fileMetaFromContents && fileMetaFromContents.download_url)
+                || `https://raw.githubusercontent.com/${state.owner}/${state.repo}/${encodeURIComponent(state.branch)}/${encodedPath}`;
+
+            const res = await fetch(rawUrl);
+            if (!res.ok) {
+                throw new Error(`Impossible de télécharger le fichier binaire (${res.status} ${res.statusText}).`);
+            }
+            return await res.arrayBuffer();
+        }
 
             const response = await fetch(url, { headers });
 
@@ -816,6 +908,8 @@
          */
         function getFileIcon(filename) {
             const lower = filename.toLowerCase();
+            if (lower.endsWith('.pdf')) return { icon: 'fa-solid fa-file-pdf', color: 'text-red-500', badge: 'PDF' };
+            if (lower.endsWith('.ppsx') || lower.endsWith('.pptx') || lower.endsWith('.ppt')) return { icon: 'fa-solid fa-file-powerpoint', color: 'text-orange-500', badge: lower.endsWith('.ppsx') ? 'PPSX' : 'PPTX' };
             if (lower === 'readme.md' || lower.endsWith('.md')) return { icon: 'fa-brands fa-markdown', color: 'text-sky-400' };
             if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return { icon: 'fa-brands fa-js', color: 'text-yellow-400' };
             if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return { icon: 'fa-solid fa-code', color: 'text-blue-400' };
@@ -862,15 +956,21 @@
 
                 matches.forEach(file => {
                     const name = file.path.split('/').pop();
-                    const { icon, color } = getFileIcon(name);
+                    const { icon, color, badge } = getFileIcon(name);
                     const isActive = state.currentPath === file.path;
 
                     const btn = document.createElement('button');
                     btn.className = `w-full text-left px-2.5 py-1.5 rounded-md flex items-center gap-2 transition ${isActive ? 'bg-gh-accent/15 text-white font-medium' : 'text-gh-text hover:bg-gh-hover'}`;
+                    const badgeHtml = badge
+                        ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded ${badge === 'PDF' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'} shrink-0">${badge}</span>`
+                        : '';
                     btn.innerHTML = `
                         <i class="${icon} ${color} w-4 text-center shrink-0"></i>
                         <div class="min-w-0 flex-1">
-                            <div class="truncate text-xs">${escapeHtml(name)}</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="truncate text-xs">${escapeHtml(name)}</span>
+                                ${badgeHtml}
+                            </div>
                             <div class="truncate text-[10px] text-gh-muted">${escapeHtml(file.path)}</div>
                         </div>
                     `;
@@ -930,11 +1030,15 @@
                         renderFolderOverview(node.path);
                     });
                 } else {
-                    const { icon, color } = getFileIcon(node.name);
+                    const { icon, color, badge } = getFileIcon(node.name);
+                    const badgeHtml = badge
+                        ? `<span class="px-1.5 py-0.2 text-[9px] font-bold rounded ${badge === 'PDF' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'} shrink-0">${badge}</span>`
+                        : '';
                     row.innerHTML = `
                         <span class="w-3 shrink-0"></span>
                         <i class="${icon} ${color} w-4 text-center shrink-0"></i>
                         <span class="truncate flex-1">${escapeHtml(node.name)}</span>
+                        ${badgeHtml}
                     `;
                     row.addEventListener('click', () => {
                         openFile(node.path);
@@ -1085,14 +1189,18 @@
         }
 
         /**
-         * Charge et affiche un fichier (Code avec coloration, Markdown rendu ou Image)
+         * Charge et affiche un fichier (Code avec coloration, Markdown rendu, Image, PDF ou PPSX/PPTX)
          */
         async function openFile(filePath) {
             hideError();
+            cleanupObjectUrls();
             state.currentPath = filePath;
             expandParents(filePath);
             renderFileTree();
             updateBreadcrumb(filePath);
+
+            els.downloadFileBtn.classList.add('hidden');
+            els.downloadFileBtn.classList.remove('flex');
 
             els.viewerContainer.innerHTML = `
                 <div class="flex flex-col items-center justify-center h-64 text-gh-muted gap-2">
@@ -1102,14 +1210,99 @@
             `;
 
             try {
+                const lowerPath = filePath.toLowerCase();
+                const fileName = filePath.split('/').pop();
+                const isPdf = lowerPath.endsWith('.pdf');
+                const isPpsx = lowerPath.endsWith('.ppsx') || lowerPath.endsWith('.pptx');
+                const isLegacyPpt = lowerPath.endsWith('.ppt');
+
+                const githubBlobUrl = `https://github.com/${state.owner}/${state.repo}/blob/${encodeURIComponent(state.branch)}/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+                els.rawFileLink.href = githubBlobUrl;
+                els.fileActions.classList.remove('hidden');
+                els.fileActions.classList.add('flex');
+
+                // =========================================================
+                // CAS SPÉCIAL 1 : Fichier PDF (.pdf) via PDF.js
+                // =========================================================
+                if (isPdf) {
+                    state.currentRawContent = '';
+                    els.copyCodeBtn.classList.add('hidden');
+                    const treeNode = state.treeMap[filePath];
+                    els.fileMetaInfo.textContent = `Document PDF${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
+
+                    const arrayBuffer = await fetchBinaryFileArrayBuffer(filePath);
+                    const pdfBlob = new Blob([arrayBuffer], { type: 'application/pdf' });
+                    const blobUrl = URL.createObjectURL(pdfBlob);
+                    state.activeObjectUrls.push(blobUrl);
+
+                    els.downloadFileBtn.href = blobUrl;
+                    els.downloadFileBtn.download = fileName;
+                    els.downloadFileBtn.classList.remove('hidden');
+                    els.downloadFileBtn.classList.add('flex');
+
+                    await renderPdfViewer(fileName, arrayBuffer, blobUrl);
+                    return;
+                }
+
+                // =========================================================
+                // CAS SPÉCIAL 2 : Présentation PowerPoint (.ppsx / .pptx)
+                // =========================================================
+                if (isPpsx) {
+                    state.currentRawContent = '';
+                    els.copyCodeBtn.classList.add('hidden');
+                    const treeNode = state.treeMap[filePath];
+                    els.fileMetaInfo.textContent = `Présentation ${fileName.split('.').pop().toUpperCase()}${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
+
+                    const arrayBuffer = await fetchBinaryFileArrayBuffer(filePath);
+                    const ppsxBlob = new Blob([arrayBuffer], {
+                        type: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow'
+                    });
+                    const blobUrl = URL.createObjectURL(ppsxBlob);
+                    state.activeObjectUrls.push(blobUrl);
+
+                    els.downloadFileBtn.href = blobUrl;
+                    els.downloadFileBtn.download = fileName;
+                    els.downloadFileBtn.classList.remove('hidden');
+                    els.downloadFileBtn.classList.add('flex');
+
+                    await renderPpsxViewer(fileName, arrayBuffer);
+                    return;
+                }
+
+                // =========================================================
+                // CAS SPÉCIAL 3 : Ancien format binaire .ppt (non OpenXML)
+                // =========================================================
+                if (isLegacyPpt) {
+                    state.currentRawContent = '';
+                    els.copyCodeBtn.classList.add('hidden');
+                    const treeNode = state.treeMap[filePath];
+                    els.fileMetaInfo.textContent = `Présentation PPT${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
+
+                    els.viewerContainer.innerHTML = `
+                        <div class="border border-gh-border rounded-xl p-8 text-center bg-gh-surface/30 space-y-3">
+                            <i class="fa-solid fa-file-powerpoint text-4xl text-orange-500"></i>
+                            <h3 class="text-white font-semibold">Format binaire PowerPoint hérité (.ppt)</h3>
+                            <p class="text-xs text-gh-muted max-w-md mx-auto">
+                                L'aperçu intégré prend en charge les formats modernes OpenXML (<strong>.ppsx</strong> et <strong>.pptx</strong>). Vous pouvez ouvrir ou télécharger ce fichier directement depuis GitHub.
+                            </p>
+                            <a href="${githubBlobUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
+                                <i class="fa-brands fa-github"></i>
+                                <span>Voir sur GitHub</span>
+                            </a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // =========================================================
+                // AUTRES FICHIERS (Code, Markdown, Images) via Contents API
+                // =========================================================
                 const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
                 const fileData = await githubFetch(
                     `https://api.github.com/repos/${state.owner}/${state.repo}/contents/${encodedPath}?ref=${encodeURIComponent(state.branch)}`
                 );
 
-                els.rawFileLink.href = fileData.html_url || `https://github.com/${state.owner}/${state.repo}/blob/${state.branch}/${filePath}`;
-                els.fileActions.classList.remove('hidden');
-                els.fileActions.classList.add('flex');
+                els.rawFileLink.href = fileData.html_url || githubBlobUrl;
 
                 const lowerName = fileData.name.toLowerCase();
                 const isImage = /\.(png|jpg|jpeg|gif|webp|svg|ico)$/i.test(lowerName);
@@ -1184,56 +1377,704 @@
             }
         }
 
+        // =====================================================================
+        // MOTEUR DE RENDU PDF (.pdf) AVEC PDF.JS
+        // =====================================================================
+
         /**
-         * Rendu d'un fichier Markdown avec bouton pour basculer entre Aperçu et Code source
+         * Initialise et affiche la visionneuse PDF interactive avec pagination et zoom
          */
-        function renderMarkdownView(filename, rawMarkdown) {
-            const parsedHtml = marked.parse(rawMarkdown);
+        async function renderPdfViewer(filename, arrayBuffer, blobUrl) {
+            if (!window.pdfjsLib) {
+                throw new Error("La bibliothèque PDF.js n'a pas pu être chargée depuis le CDN.");
+            }
+
+            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+            const pdfDoc = await loadingTask.promise;
+
+            state.pdfState = {
+                doc: pdfDoc,
+                pageNum: 1,
+                numPages: pdfDoc.numPages,
+                scale: 1.25,
+                fitWidth: true,
+                rendering: false
+            };
+
+            els.fileMetaInfo.textContent = `PDF • ${pdfDoc.numPages} page${pdfDoc.numPages > 1 ? 's' : ''} • ${formatBytes(arrayBuffer.byteLength)}`;
 
             els.viewerContainer.innerHTML = `
-                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-bg">
-                    <div class="bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between">
+                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-bg flex flex-col">
+                    <!-- Barre d'outils PDF -->
+                    <div class="bg-gh-surface px-4 py-2.5 border-b border-gh-border flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2 text-xs font-medium text-white">
-                            <i class="fa-brands fa-markdown text-sky-400"></i>
-                            <span>${escapeHtml(filename)}</span>
+                            <i class="fa-solid fa-file-pdf text-red-500 text-sm"></i>
+                            <span class="truncate max-w-[200px] sm:max-w-xs">${escapeHtml(filename)}</span>
                         </div>
-                        <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
-                            <button id="md-preview-tab" class="px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium">Aperçu</button>
-                            <button id="md-source-tab" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-white">Code</button>
+
+                        <!-- Navigation entre pages -->
+                        <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg p-1 text-xs">
+                            <button id="pdf-prev-btn" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" title="Page précédente">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <div class="flex items-center gap-1 px-1.5 text-gh-muted">
+                                <span>Page</span>
+                                <input id="pdf-page-input" type="number" min="1" max="${pdfDoc.numPages}" value="1" class="w-12 bg-gh-surface border border-gh-border rounded px-1.5 py-0.5 text-center text-white font-mono focus:outline-none focus:border-gh-accent">
+                                <span>/ ${pdfDoc.numPages}</span>
+                            </div>
+                            <button id="pdf-next-btn" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" title="Page suivante">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+
+                        <!-- Contrôles de zoom & plein écran -->
+                        <div class="flex items-center gap-1.5 text-xs">
+                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-1">
+                                <button id="pdf-zoom-out" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text transition" title="Zoom arrière">
+                                    <i class="fa-solid fa-magnifying-glass-minus"></i>
+                                </button>
+                                <span id="pdf-zoom-label" class="px-2 font-mono text-gh-text min-w-[54px] text-center">Auto</span>
+                                <button id="pdf-zoom-in" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text transition" title="Zoom avant">
+                                    <i class="fa-solid fa-magnifying-glass-plus"></i>
+                                </button>
+                                <button id="pdf-fit-width" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-accent font-medium transition border-l border-gh-border ml-1" title="Ajuster à la largeur">
+                                    Ajuster
+                                </button>
+                            </div>
+                            <a href="${blobUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Ouvrir le PDF dans un nouvel onglet">
+                                <i class="fa-solid fa-up-right-from-square"></i>
+                                <span class="hidden md:inline">Nouvel onglet</span>
+                            </a>
                         </div>
                     </div>
-                    <div id="md-preview-content" class="p-6 sm:p-8 markdown-body max-w-4xl">
-                        ${parsedHtml}
+
+                    <!-- Zone d'affichage du canvas PDF -->
+                    <div id="pdf-canvas-wrapper" class="bg-[#090c10] p-4 sm:p-6 overflow-auto flex justify-center items-start min-h-[520px] max-h-[78vh]">
+                        <canvas id="pdf-render-canvas" class="shadow-2xl rounded border border-gh-border/60 bg-white"></canvas>
                     </div>
-                    <div id="md-source-content" class="hidden overflow-x-auto py-3"></div>
                 </div>
             `;
 
-            // Coloration des blocs de code à l'intérieur du Markdown
-            els.viewerContainer.querySelectorAll('#md-preview-content pre code').forEach(block => {
-                hljs.highlightElement(block);
+            const prevBtn = document.getElementById('pdf-prev-btn');
+            const nextBtn = document.getElementById('pdf-next-btn');
+            const pageInput = document.getElementById('pdf-page-input');
+            const zoomOutBtn = document.getElementById('pdf-zoom-out');
+            const zoomInBtn = document.getElementById('pdf-zoom-in');
+            const fitWidthBtn = document.getElementById('pdf-fit-width');
+
+            prevBtn.addEventListener('click', () => {
+                if (state.pdfState.pageNum > 1) {
+                    renderPdfPage(state.pdfState.pageNum - 1);
+                }
             });
 
-            // Préparation de la vue code brut
-            const sourceContainer = document.getElementById('md-source-content');
-            sourceContainer.appendChild(buildCodeTable(filename, rawMarkdown));
-
-            const previewTab = document.getElementById('md-preview-tab');
-            const sourceTab = document.getElementById('md-source-tab');
-            const previewContent = document.getElementById('md-preview-content');
-
-            previewTab.addEventListener('click', () => {
-                previewContent.classList.remove('hidden');
-                sourceContainer.classList.add('hidden');
-                previewTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium';
-                sourceTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white';
+            nextBtn.addEventListener('click', () => {
+                if (state.pdfState.pageNum < state.pdfState.numPages) {
+                    renderPdfPage(state.pdfState.pageNum + 1);
+                }
             });
 
-            sourceTab.addEventListener('click', () => {
-                previewContent.classList.add('hidden');
-                sourceContainer.classList.remove('hidden');
-                sourceTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium';
-                previewTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white';
+            pageInput.addEventListener('change', (e) => {
+                let target = parseInt(e.target.value, 10);
+                if (isNaN(target) || target < 1) target = 1;
+                if (target > state.pdfState.numPages) target = state.pdfState.numPages;
+                renderPdfPage(target);
+            });
+
+            zoomOutBtn.addEventListener('click', () => {
+                state.pdfState.fitWidth = false;
+                state.pdfState.scale = Math.max(0.5, +(state.pdfState.scale - 0.2).toFixed(2));
+                renderPdfPage(state.pdfState.pageNum);
+            });
+
+            zoomInBtn.addEventListener('click', () => {
+                state.pdfState.fitWidth = false;
+                state.pdfState.scale = Math.min(3.0, +(state.pdfState.scale + 0.2).toFixed(2));
+                renderPdfPage(state.pdfState.pageNum);
+            });
+
+            fitWidthBtn.addEventListener('click', () => {
+                state.pdfState.fitWidth = true;
+                renderPdfPage(state.pdfState.pageNum);
+            });
+
+            await renderPdfPage(1);
+        }
+
+        /**
+         * Dessine une page spécifique du PDF sur le canvas haute résolution (HiDPI)
+         */
+        async function renderPdfPage(num) {
+            const pdfState = state.pdfState;
+            if (!pdfState.doc || pdfState.rendering) return;
+            pdfState.rendering = true;
+            pdfState.pageNum = num;
+
+            const canvas = document.getElementById('pdf-render-canvas');
+            const wrapper = document.getElementById('pdf-canvas-wrapper');
+            const prevBtn = document.getElementById('pdf-prev-btn');
+            const nextBtn = document.getElementById('pdf-next-btn');
+            const pageInput = document.getElementById('pdf-page-input');
+            const zoomLabel = document.getElementById('pdf-zoom-label');
+
+            if (!canvas || !wrapper) {
+                pdfState.rendering = false;
+                return;
+            }
+
+            try {
+                const page = await pdfState.doc.getPage(num);
+                const unscaledViewport = page.getViewport({ scale: 1 });
+
+                if (pdfState.fitWidth) {
+                    const availableWidth = Math.max(280, wrapper.clientWidth - 48);
+                    pdfState.scale = Math.min(2.0, availableWidth / unscaledViewport.width);
+                }
+
+                const viewport = page.getViewport({ scale: pdfState.scale });
+                const dpr = window.devicePixelRatio || 1;
+                const ctx = canvas.getContext('2d');
+
+                canvas.width = Math.floor(viewport.width * dpr);
+                canvas.height = Math.floor(viewport.height * dpr);
+                canvas.style.width = `${Math.floor(viewport.width)}px`;
+                canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                await page.render({
+                    canvasContext: ctx,
+                    viewport: viewport
+                }).promise;
+
+                if (pageInput) pageInput.value = num;
+                if (prevBtn) prevBtn.disabled = num <= 1;
+                if (nextBtn) nextBtn.disabled = num >= pdfState.numPages;
+                if (zoomLabel) {
+                    zoomLabel.textContent = pdfState.fitWidth
+                        ? `${Math.round(pdfState.scale * 100)}%`
+                        : `${Math.round(pdfState.scale * 100)}%`;
+                }
+            } finally {
+                pdfState.rendering = false;
+            }
+        }
+
+        // =====================================================================
+        // MOTEUR D'EXTRACTION & DE RENDU PPSX / PPTX (OPENXML VIA JSZIP)
+        // =====================================================================
+
+        /**
+         * Décompresse et analyse une présentation OpenXML (.ppsx / .pptx)
+         */
+        async function parsePpsxArchive(arrayBuffer) {
+            if (!window.JSZip) {
+                throw new Error("La bibliothèque JSZip n'a pas pu être chargée depuis le CDN.");
+            }
+
+            const zip = await JSZip.loadAsync(arrayBuffer);
+            const parser = new DOMParser();
+
+            // 1. Lister et trier numériquement les fichiers de diapositives (ppt/slides/slide1.xml, slide2.xml...)
+            const slideEntries = Object.keys(zip.files)
+                .filter(path => /^ppt\/slides\/slide\d+\.xml$/i.test(path))
+                .sort((a, b) => {
+                    const numA = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
+                    const numB = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
+                    return numA - numB;
+                });
+
+            if (slideEntries.length === 0) {
+                throw new Error("Aucune diapositive valide n'a été trouvée dans cette archive PowerPoint.");
+            }
+
+            // Cache des images extraites (chemin dans le zip -> Blob URL)
+            const mediaUrlCache = {};
+            async function getMediaBlobUrl(zipMediaPath) {
+                if (mediaUrlCache[zipMediaPath]) return mediaUrlCache[zipMediaPath];
+                const fileEntry = zip.file(zipMediaPath);
+                if (!fileEntry) return null;
+
+                const ext = zipMediaPath.split('.').pop().toLowerCase();
+                const mimeMap = {
+                    png: 'image/png',
+                    jpg: 'image/jpeg',
+                    jpeg: 'image/jpeg',
+                    gif: 'image/gif',
+                    svg: 'image/svg+xml',
+                    webp: 'image/webp',
+                    bmp: 'image/bmp'
+                };
+                const mime = mimeMap[ext] || 'application/octet-stream';
+                const u8 = await fileEntry.async('uint8array');
+                const blob = new Blob([u8], { type: mime });
+                const url = URL.createObjectURL(blob);
+                state.activeObjectUrls.push(url);
+                mediaUrlCache[zipMediaPath] = url;
+                return url;
+            }
+
+            // Helper pour récupérer les éléments XML indépendamment du préfixe de namespace
+            const byLocalName = (root, localName) => {
+                const all = root.getElementsByTagName('*');
+                const res = [];
+                for (let i = 0; i < all.length; i++) {
+                    if (all[i].localName === localName) res.push(all[i]);
+                }
+                return res;
+            };
+
+            const slides = [];
+
+            for (const slidePath of slideEntries) {
+                const slideNum = parseInt(slidePath.match(/slide(\d+)\.xml/i)[1], 10);
+                const xmlText = await zip.file(slidePath).async('text');
+                const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+
+                // 2. Charger le fichier de relations (_rels/slideN.xml.rels) pour résoudre les images et notes
+                const relsPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
+                const relMap = {};
+                let notesTargetPath = null;
+
+                if (zip.file(relsPath)) {
+                    const relsText = await zip.file(relsPath).async('text');
+                    const relsDoc = parser.parseFromString(relsText, 'application/xml');
+                    const relNodes = byLocalName(relsDoc, 'Relationship');
+                    relNodes.forEach(rel => {
+                        const id = rel.getAttribute('Id');
+                        const target = rel.getAttribute('Target') || '';
+                        const type = rel.getAttribute('Type') || '';
+                        if (id && target) {
+                            // Normalisation du chemin relatif (ex: ../media/image1.png -> ppt/media/image1.png)
+                            const normalized = target.startsWith('../')
+                                ? 'ppt/' + target.replace(/^\.\.\//, '')
+                                : (target.startsWith('/') ? target.slice(1) : `ppt/slides/${target}`);
+                            relMap[id] = normalized;
+                            if (type.includes('/notesSlide')) {
+                                notesTargetPath = normalized;
+                            }
+                        }
+                    });
+                }
+
+                // 3. Extraction des formes de texte (<p:sp>) : Titres & Paragraphes
+                let title = '';
+                const textBlocks = [];
+                const spNodes = byLocalName(xmlDoc, 'sp');
+
+                spNodes.forEach(sp => {
+                    const phNodes = byLocalName(sp, 'ph');
+                    const phType = phNodes.length > 0 ? (phNodes[0].getAttribute('type') || '') : '';
+                    const isTitlePlaceholder = phType === 'title' || phType === 'ctrTitle';
+
+                    const pNodes = byLocalName(sp, 'p');
+                    const paragraphs = [];
+
+                    pNodes.forEach(p => {
+                        const pPr = byLocalName(p, 'pPr')[0];
+                        const lvl = pPr && pPr.getAttribute('lvl') ? parseInt(pPr.getAttribute('lvl'), 10) : 0;
+                        const hasBulletNone = pPr ? byLocalName(pPr, 'buNone').length > 0 : false;
+                        const hasExplicitBullet = pPr ? (
+                            byLocalName(pPr, 'buChar').length > 0 ||
+                            byLocalName(pPr, 'buAutoNum').length > 0 ||
+                            byLocalName(pPr, 'buBlip').length > 0
+                        ) : false;
+
+                        // Extraction des segments de texte (<a:r>) avec gras/italique
+                        const runs = [];
+                        const childNodes = p.childNodes;
+                        for (let i = 0; i < childNodes.length; i++) {
+                            const child = childNodes[i];
+                            if (child.localName === 'r') {
+                                const rPr = byLocalName(child, 'rPr')[0];
+                                const isBold = rPr && rPr.getAttribute('b') === '1';
+                                const isItalic = rPr && rPr.getAttribute('i') === '1';
+                                const tNodes = byLocalName(child, 't');
+                                const textVal = tNodes.map(t => t.textContent).join('');
+                                if (textVal) {
+                                    runs.push({ text: textVal, bold: isBold, italic: isItalic });
+                                }
+                            } else if (child.localName === 'fld') {
+                                // Champs dynamiques (ex: numéro de diapositive, date)
+                                const tNodes = byLocalName(child, 't');
+                                const textVal = tNodes.map(t => t.textContent).join('');
+                                if (textVal && phType !== 'sldNum') {
+                                    runs.push({ text: textVal, bold: false, italic: false });
+                                }
+                            }
+                        }
+
+                        const plainText = runs.map(r => r.text).join('').trim();
+                        if (plainText) {
+                            paragraphs.push({
+                                text: plainText,
+                                runs,
+                                lvl,
+                                isBullet: !isTitlePlaceholder && !hasBulletNone && (hasExplicitBullet || lvl > 0 || pNodes.length > 1)
+                            });
+                        }
+                    });
+
+                    if (paragraphs.length === 0) return;
+
+                    if (isTitlePlaceholder && !title) {
+                        title = paragraphs.map(p => p.text).join(' ');
+                    } else if (phType !== 'sldNum' && phType !== 'dt' && phType !== 'ftr') {
+                        textBlocks.push({ paragraphs });
+                    }
+                });
+
+                // Si aucun placeholder de titre explicite n'existe, utiliser le premier bloc court comme titre
+                if (!title && textBlocks.length > 0 && textBlocks[0].paragraphs.length === 1 && textBlocks[0].paragraphs[0].text.length <= 110) {
+                    title = textBlocks.shift().paragraphs[0].text;
+                }
+
+                // 4. Extraction des tableaux (<a:tbl>)
+                const tables = [];
+                const tblNodes = byLocalName(xmlDoc, 'tbl');
+                tblNodes.forEach(tbl => {
+                    const rows = [];
+                    const trNodes = byLocalName(tbl, 'tr');
+                    trNodes.forEach(tr => {
+                        const cells = [];
+                        const tcNodes = byLocalName(tr, 'tc');
+                        tcNodes.forEach(tc => {
+                            const cellTexts = byLocalName(tc, 't').map(t => t.textContent).join('').trim();
+                            cells.push(cellTexts);
+                        });
+                        if (cells.length > 0) rows.push(cells);
+                    });
+                    if (rows.length > 0) tables.push(rows);
+                });
+
+                // 5. Extraction des images embarquées (<p:pic> -> <a:blip r:embed="rIdX">)
+                const images = [];
+                const picNodes = byLocalName(xmlDoc, 'pic');
+                for (const pic of picNodes) {
+                    const blips = byLocalName(pic, 'blip');
+                    for (const blip of blips) {
+                        const embedId = blip.getAttribute('r:embed') || blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
+                        if (embedId && relMap[embedId]) {
+                            const mediaUrl = await getMediaBlobUrl(relMap[embedId]);
+                            if (mediaUrl) {
+                                const cNvPr = byLocalName(pic, 'cNvPr')[0];
+                                const alt = cNvPr ? (cNvPr.getAttribute('descr') || cNvPr.getAttribute('name') || `Image ${images.length + 1}`) : `Image ${images.length + 1}`;
+                                images.push({ url: mediaUrl, alt });
+                            }
+                        }
+                    }
+                }
+
+                // 6. Extraction des notes du présentateur (notesSlideN.xml)
+                let notes = '';
+                const fallbackNotesPath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
+                const actualNotesPath = (notesTargetPath && zip.file(notesTargetPath))
+                    ? notesTargetPath
+                    : (zip.file(fallbackNotesPath) ? fallbackNotesPath : null);
+
+                if (actualNotesPath) {
+                    const notesXml = await zip.file(actualNotesPath).async('text');
+                    const notesDoc = parser.parseFromString(notesXml, 'application/xml');
+                    const noteSpNodes = byLocalName(notesDoc, 'sp');
+                    const noteLines = [];
+                    noteSpNodes.forEach(sp => {
+                        const ph = byLocalName(sp, 'ph')[0];
+                        const phType = ph ? (ph.getAttribute('type') || '') : '';
+                        // Ignorer le numéro de page des notes
+                        if (phType === 'sldNum') return;
+                        byLocalName(sp, 'p').forEach(p => {
+                            const line = byLocalName(p, 't').map(t => t.textContent).join('').trim();
+                            if (line) noteLines.push(line);
+                        });
+                    });
+                    notes = noteLines.join('\n');
+                }
+
+                slides.push({
+                    number: slideNum,
+                    title: title || `Diapositive ${slideNum}`,
+                    hasExplicitTitle: Boolean(title),
+                    textBlocks,
+                    tables,
+                    images,
+                    notes
+                });
+            }
+
+            return slides;
+        }
+
+        /**
+         * Génère le HTML interne d'une diapositive extraite
+         */
+        function renderSlideContentHtml(slide, totalSlides) {
+            // Rendu des paragraphes & listes
+            const blocksHtml = slide.textBlocks.map(block => {
+                const itemsHtml = block.paragraphs.map(p => {
+                    const formattedRuns = p.runs.map(r => {
+                        let txt = escapeHtml(r.text);
+                        if (r.bold) txt = `<strong class="text-white font-semibold">${txt}</strong>`;
+                        if (r.italic) txt = `<em class="italic">${txt}</em>`;
+                        return txt;
+                    }).join('');
+
+                    const indentPx = Math.min(p.lvl, 4) * 20;
+                    if (p.isBullet) {
+                        return `
+                            <div class="flex items-start gap-2.5 text-sm sm:text-base text-gh-text leading-relaxed" style="padding-left: ${indentPx}px;">
+                                <span class="text-gh-accent mt-1.5 text-[8px] shrink-0"><i class="fa-solid fa-circle"></i></span>
+                                <div>${formattedRuns}</div>
+                            </div>
+                        `;
+                    }
+                    return `
+                        <p class="text-sm sm:text-base text-gh-text leading-relaxed" style="padding-left: ${indentPx}px;">
+                            ${formattedRuns}
+                        </p>
+                    `;
+                }).join('');
+
+                return `<div class="space-y-2">${itemsHtml}</div>`;
+            }).join('');
+
+            // Rendu des tableaux
+            const tablesHtml = slide.tables.map(rows => {
+                const trs = rows.map((cells, rIdx) => {
+                    const tag = rIdx === 0 ? 'th' : 'td';
+                    const rowClass = rIdx === 0
+                        ? 'bg-gh-surface text-white font-semibold border-b border-gh-border'
+                        : 'border-b border-gh-border/60 text-gh-text';
+                    const tds = cells.map(c => `<${tag} class="px-3 py-2 text-left text-xs sm:text-sm border-r last:border-r-0 border-gh-border/60">${escapeHtml(c)}</${tag}>`).join('');
+                    return `<tr class="${rowClass}">${tds}</tr>`;
+                }).join('');
+                return `
+                    <div class="overflow-x-auto rounded-lg border border-gh-border my-3">
+                        <table class="w-full border-collapse bg-gh-bg/60">${trs}</table>
+                    </div>
+                `;
+            }).join('');
+
+            // Rendu des images embarquées
+            const imagesHtml = slide.images.length > 0 ? `
+                <div class="grid ${slide.images.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'} gap-4 items-center">
+                    ${slide.images.map(img => `
+                        <div class="rounded-xl overflow-hidden border border-gh-border/80 bg-[#090c10] p-2 flex items-center justify-center">
+                            <img src="${img.url}" alt="${escapeHtml(img.alt)}" class="max-h-72 w-auto object-contain rounded-lg">
+                        </div>
+                    `).join('')}
+                </div>
+            ` : '';
+
+            const hasBody = blocksHtml || tablesHtml || imagesHtml;
+            const splitLayout = hasBody && imagesHtml && (blocksHtml || tablesHtml);
+
+            return `
+                <div class="bg-gradient-to-br from-[#161b22] via-[#12171f] to-[#0d1117] border border-gh-border rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between min-h-[360px] relative overflow-hidden">
+                    <!-- Accent décoratif supérieur -->
+                    <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 via-gh-accent to-purple-500"></div>
+
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gh-border/70">
+                            <span class="px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-[11px] font-semibold">
+                                Diapositive ${slide.number} / ${totalSlides}
+                            </span>
+                            ${slide.images.length > 0 ? `<span class="text-[11px] text-gh-muted"><i class="fa-regular fa-image mr-1"></i>${slide.images.length} média${slide.images.length > 1 ? 's' : ''}</span>` : ''}
+                        </div>
+
+                        <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight mb-5 leading-snug">
+                            ${escapeHtml(slide.title)}
+                        </h3>
+
+                        ${splitLayout ? `
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                                <div class="lg:col-span-7 space-y-4">
+                                    ${blocksHtml}
+                                    ${tablesHtml}
+                                </div>
+                                <div class="lg:col-span-5">
+                                    ${imagesHtml}
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="space-y-4">
+                                ${blocksHtml}
+                                ${tablesHtml}
+                                ${imagesHtml}
+                            </div>
+                        `}
+
+                        ${!hasBody ? `<p class="text-sm text-gh-muted italic mt-4">Cette diapositive contient uniquement un titre ou des éléments graphiques vectoriels.</p>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Affiche la visionneuse complète de présentation PPSX / PPTX
+         */
+        async function renderPpsxViewer(filename, arrayBuffer) {
+            const slides = await parsePpsxArchive(arrayBuffer);
+
+            state.ppsxState = {
+                slides,
+                currentIndex: 0,
+                viewMode: 'slideshow'
+            };
+
+            els.fileMetaInfo.textContent = `${filename.split('.').pop().toUpperCase()} • ${slides.length} diapositive${slides.length > 1 ? 's' : ''} • ${formatBytes(arrayBuffer.byteLength)}`;
+
+            renderPpsxUi(filename);
+        }
+
+        /**
+         * Met à jour l'interface PPSX selon le mode actif (Diaporama ou Plan complet) et la diapositive courante
+         */
+        function renderPpsxUi(filename) {
+            const { slides, currentIndex, viewMode } = state.ppsxState;
+            const total = slides.length;
+            const currentSlide = slides[currentIndex];
+
+            if (viewMode === 'outline') {
+                const allSlidesHtml = slides.map(s => `
+                    <div class="space-y-2">
+                        ${renderSlideContentHtml(s, total)}
+                        ${s.notes ? `
+                            <details class="bg-gh-surface/60 border border-gh-border rounded-xl px-4 py-2.5 text-xs">
+                                <summary class="cursor-pointer font-medium text-gh-accent select-none">
+                                    <i class="fa-regular fa-note-sticky mr-1.5"></i>Notes du présentateur (Diapositive ${s.number})
+                                </summary>
+                                <p class="mt-2 text-gh-muted whitespace-pre-line leading-relaxed">${escapeHtml(s.notes)}</p>
+                            </details>
+                        ` : ''}
+                    </div>
+                `).join('');
+
+                els.viewerContainer.innerHTML = `
+                    <div class="space-y-6 max-w-5xl mx-auto">
+                        <!-- Barre d'outils PPSX -->
+                        <div class="bg-gh-surface px-4 py-2.5 rounded-xl border border-gh-border flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 text-xs font-medium text-white">
+                                <i class="fa-solid fa-file-powerpoint text-orange-500 text-sm"></i>
+                                <span>${escapeHtml(filename)}</span>
+                                <span class="text-gh-muted">(${total} diapositives)</span>
+                            </div>
+                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
+                                <button id="ppsx-mode-slideshow" class="px-3 py-1 rounded-md text-gh-muted hover:text-white transition">
+                                    <i class="fa-solid fa-display mr-1.5"></i>Diaporama
+                                </button>
+                                <button id="ppsx-mode-outline" class="px-3 py-1 rounded-md bg-gh-surface text-white font-medium transition">
+                                    <i class="fa-solid fa-list-ul mr-1.5"></i>Plan complet
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-8">${allSlidesHtml}</div>
+                    </div>
+                `;
+            } else {
+                // Mode Diaporama interactif
+                const thumbnailsHtml = slides.map((s, idx) => `
+                    <button 
+                        data-slide-idx="${idx}" 
+                        class="ppsx-thumb-btn shrink-0 w-44 text-left p-2.5 rounded-xl border transition ${idx === currentIndex ? 'bg-gh-accent/15 border-gh-accent text-white shadow-sm' : 'bg-gh-surface/50 border-gh-border text-gh-muted hover:border-gh-muted hover:text-gh-text'}"
+                    >
+                        <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                            <span class="${idx === currentIndex ? 'text-gh-accent font-bold' : ''}">#${s.number}</span>
+                            ${s.images.length > 0 ? '<i class="fa-regular fa-image"></i>' : ''}
+                        </div>
+                        <div class="text-xs font-medium truncate">${escapeHtml(s.title)}</div>
+                    </button>
+                `).join('');
+
+                els.viewerContainer.innerHTML = `
+                    <div class="space-y-4 max-w-5xl mx-auto">
+                        <!-- Barre d'outils PPSX -->
+                        <div class="bg-gh-surface px-4 py-2.5 rounded-xl border border-gh-border flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 text-xs font-medium text-white">
+                                <i class="fa-solid fa-file-powerpoint text-orange-500 text-sm"></i>
+                                <span class="truncate max-w-[180px] sm:max-w-xs">${escapeHtml(filename)}</span>
+                            </div>
+
+                            <!-- Navigation Diapositive Précédente / Suivante -->
+                            <div class="flex items-center gap-2 bg-gh-bg border border-gh-border rounded-lg p-1 text-xs">
+                                <button id="ppsx-prev-btn" class="px-2.5 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" ${currentIndex === 0 ? 'disabled' : ''}>
+                                    <i class="fa-solid fa-chevron-left mr-1"></i>Précédent
+                                </button>
+                                <span class="px-2 font-mono text-white font-semibold">
+                                    ${currentIndex + 1} / ${total}
+                                </span>
+                                <button id="ppsx-next-btn" class="px-2.5 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" ${currentIndex >= total - 1 ? 'disabled' : ''}>
+                                    Suivant<i class="fa-solid fa-chevron-right ml-1"></i>
+                                </button>
+                            </div>
+
+                            <!-- Sélecteur de vue -->
+                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
+                                <button id="ppsx-mode-slideshow" class="px-3 py-1 rounded-md bg-gh-surface text-white font-medium transition">
+                                    <i class="fa-solid fa-display mr-1.5"></i>Diaporama
+                                </button>
+                                <button id="ppsx-mode-outline" class="px-3 py-1 rounded-md text-gh-muted hover:text-white transition">
+                                    <i class="fa-solid fa-list-ul mr-1.5"></i>Plan complet
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Scène de la diapositive active -->
+                        ${renderSlideContentHtml(currentSlide, total)}
+
+                        <!-- Notes du présentateur si disponibles -->
+                        ${currentSlide.notes ? `
+                            <details open class="bg-gh-surface/70 border border-gh-border rounded-xl px-4 py-3 text-xs">
+                                <summary class="cursor-pointer font-semibold text-gh-accent select-none">
+                                    <i class="fa-regular fa-note-sticky mr-1.5"></i>Notes du présentateur
+                                </summary>
+                                <p class="mt-2 text-gh-text/90 whitespace-pre-line leading-relaxed">${escapeHtml(currentSlide.notes)}</p>
+                            </details>
+                        ` : ''}
+
+                        <!-- Bandeau de miniatures de navigation rapide -->
+                        <div class="pt-1">
+                            <div class="text-[11px] text-gh-muted mb-2 flex items-center justify-between">
+                                <span>Navigation rapide (utilisez aussi les flèches ← / → du clavier)</span>
+                            </div>
+                            <div class="flex items-stretch gap-2.5 overflow-x-auto pb-2">
+                                ${thumbnailsHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('ppsx-prev-btn').addEventListener('click', () => {
+                    if (state.ppsxState.currentIndex > 0) {
+                        state.ppsxState.currentIndex--;
+                        renderPpsxUi(filename);
+                    }
+                });
+
+                document.getElementById('ppsx-next-btn').addEventListener('click', () => {
+                    if (state.ppsxState.currentIndex < total - 1) {
+                        state.ppsxState.currentIndex++;
+                        renderPpsxUi(filename);
+                    }
+                });
+
+                els.viewerContainer.querySelectorAll('.ppsx-thumb-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.ppsxState.currentIndex = parseInt(btn.getAttribute('data-slide-idx'), 10);
+                        renderPpsxUi(filename);
+                    });
+                });
+            }
+
+            // Boutons de bascule Diaporama / Plan complet
+            document.getElementById('ppsx-mode-slideshow').addEventListener('click', () => {
+                state.ppsxState.viewMode = 'slideshow';
+                renderPpsxUi(filename);
+            });
+
+            document.getElementById('ppsx-mode-outline').addEventListener('click', () => {
+                state.ppsxState.viewMode = 'outline';
+                renderPpsxUi(filename);
             });
         }
 
@@ -1438,6 +2279,22 @@
 
         // Fermeture de la bannière d'erreur
         els.closeErrorBtn.addEventListener('click', hideError);
+
+        // Navigation clavier (flèches gauche/droite) pour les diapositives PPSX / PPTX
+        document.addEventListener('keydown', (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+            const lowerPath = (state.currentPath || '').toLowerCase();
+            if ((lowerPath.endsWith('.ppsx') || lowerPath.endsWith('.pptx')) && state.ppsxState.viewMode === 'slideshow') {
+                const filename = state.currentPath.split('/').pop();
+                if (e.key === 'ArrowLeft' && state.ppsxState.currentIndex > 0) {
+                    state.ppsxState.currentIndex--;
+                    renderPpsxUi(filename);
+                } else if (e.key === 'ArrowRight' && state.ppsxState.currentIndex < state.ppsxState.slides.length - 1) {
+                    state.ppsxState.currentIndex++;
+                    renderPpsxUi(filename);
+                }
+            }
+        });
 
         // Initialisation au chargement de la page avec slavko-konc/slavko-konc-pedagogique
         window.addEventListener('DOMContentLoaded', () => {
