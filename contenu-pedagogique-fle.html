@@ -1,246 +1,72 @@
-<!DOCTYPE html>
-<html lang="fr" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Slavko Konc — Contenu pédagogique</title>
-    
+   
      <!-- Ce fichier est basé sur une génération Gemini avec les prompts:
     1. genere une page web permettant de naviguer dans un repository github
     2. modifier le code pour que si un fichier a une extension .ppsx ou .pdf
     son contenu soit affiché
+    3. enlever l'explorateur de repositories, le repository racine est
+    slavko-konc-pedagogique sous l'utilisateur slavko-konc
     -->
-
+<!-- ... existing code ... -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slavko Konc / Explorateur Pédagogique</title>
+    
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Police Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    
-    <!-- Font Awesome pour les icônes -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <!-- Highlight.js (Thème GitHub Dark) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    
-    <!-- Marked.js pour le rendu Markdown -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-    <!-- PDF.js pour le rendu natif des fichiers PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
-    <!-- JSZip pour l'extraction côté client des archives OpenXML (.ppsx / .pptx) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
-    <script>
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        gh: {
-                            bg: '#0d1117',
-                            surface: '#161b22',
-                            border: '#30363d',
-                            hover: '#1f242c',
-                            text: '#c9d1d9',
-                            muted: '#8b949e',
-                            accent: '#58a6ff',
-                            success: '#238636',
-                            danger: '#da3633',
-                            warning: '#d29922'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        /* Personnalisation des barres de défilement style IDE */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0d1117;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #30363d;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #484f58;
-        }
-
-        /* Styles pour le rendu Markdown (README) */
-        .markdown-body {
-            color: #c9d1d9;
-            font-size: 15px;
-            line-height: 1.65;
-        }
-        .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
-            color: #f0f6fc;
-            font-weight: 600;
-            margin-top: 1.5em;
-            margin-bottom: 0.75em;
-            padding-bottom: 0.3em;
-            border-bottom: 1px solid #21262d;
-        }
-        .markdown-body h1 { font-size: 1.85em; }
-        .markdown-body h2 { font-size: 1.4em; }
-        .markdown-body h3 { font-size: 1.15em; border-bottom: none; }
-        .markdown-body p { margin-bottom: 1em; }
-        .markdown-body a { color: #58a6ff; text-decoration: none; }
-        .markdown-body a:hover { text-decoration: underline; }
-        .markdown-body ul, .markdown-body ol {
-            padding-left: 1.75em;
-            margin-bottom: 1em;
-        }
-        .markdown-body ul { list-style-type: disc; }
-        .markdown-body ol { list-style-type: decimal; }
-        .markdown-body code:not(pre code) {
-            background-color: rgba(110, 118, 129, 0.25);
-            padding: 0.2em 0.4em;
-            border-radius: 6px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.85em;
-        }
-        .markdown-body pre {
-            background-color: #161b22;
-            border: 1px solid #30363d;
-            border-radius: 8px;
-            padding: 16px;
-            overflow-x: auto;
-            margin-bottom: 1em;
-        }
-        .markdown-body blockquote {
-            border-left: 4px solid #30363d;
-            padding-left: 1em;
-            color: #8b949e;
-            margin-bottom: 1em;
-        }
-        .markdown-body table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 1em;
-        }
-        .markdown-body th, .markdown-body td {
-            border: 1px solid #30363d;
-            padding: 8px 12px;
-        }
-        .markdown-body th {
-            background-color: #161b22;
-            font-weight: 600;
-        }
-        .markdown-body img {
-            max-width: 100%;
-            border-radius: 6px;
-        }
-
-        /* Table de code avec numéros de ligne */
-        .code-table {
-            border-collapse: collapse;
-            width: 100%;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-        .code-line-num {
-            width: 1%;
-            min-width: 48px;
-            padding: 0 12px;
-            text-align: right;
-            color: #484f58;
-            user-select: none;
-            vertical-align: top;
-            border-right: 1px solid #21262d;
-        }
-        .code-line-num:hover {
-            color: #c9d1d9;
-        }
-        .code-line-content {
-            padding: 0 16px;
-            white-space: pre;
-            color: #c9d1d9;
-        }
-        .code-row:hover {
-            background-color: rgba(56, 139, 253, 0.08);
-        }
-
-        /* Styles pour les diapositives PPSX / PPTX */
-        .slide-stage-16-9 {
-            aspect-ratio: 16 / 9;
-        }
-        .ppsx-bullet-list li::marker {
-            color: #58a6ff;
-        }
-    </style>
-</head>
-<body class="bg-gh-bg text-gh-text min-h-screen flex flex-col overflow-x-hidden selection:bg-gh-accent selection:text-gh-bg">
-
+<!-- ... existing code ... -->
     <!-- Barre de navigation supérieure -->
-    <header class="bg-gh-surface border-b border-gh-border sticky top-0 z-30">
-        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <header class="bg-gh-surfae border-b border-gh-border sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             
-            <!-- Logo & Titre -->
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-gh-bg border border-gh-border flex items-center justify-center text-gh-accent shadow-sm">
-                        <i class="fa-brands fa-school text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-base text-white tracking-tight leading-none">Slavko Konc</h1>
-                        <span class="text-[11px] text-gh-muted">Contenu pédagogique</span>
-                    </div>
+            <!-- Identité du dépôt verrouillé -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-gh-bg border border-gh-border flex items-center justify-center text-gh-accent shadow-sm shrink-0">
+                    <i class="fa-brands fa-github text-xl"></i>
                 </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <a id="repo-github-link" href="https://github.com/slavko-konc/slavko-konc-pedagogique" target="_blank" rel="noopener noreferrer" class="font-bold text-sm sm:text-base text-white hover:text-gh-accent transition truncate flex items-center gap-1.5">
+                            <span class="text-gh-muted font-normal">Slavko Konc /</span>
+                            <span id="repo-full-name" class="text-gh-accent">Contenu pédagogique</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px] opacity-75"></i>
+                        </a>
+                        <span id="repo-visibility" class="px-2 py-0.5 text-[10px] font-medium rounded-full border border-gh-border text-gh-muted">Public</span>
+                        <span id="repo-lang-badge" class="hidden px-2 py-0.5 text-[10px] font-medium rounded-full bg-gh-accent/15 text-gh-accent border border-gh-accent/30"></span>
+                    </div>
+                    <p id="repo-description" class="text-[11px] sm:text-xs text-gh-muted truncate max-w-xl mt-0.5">
+                        Chargement des ressources pédagogiques...
+                    </p>
+                </div>
+            </div>
 
+            <!-- Contrôles : Branche, Actualisation, Quota & Token API -->
+            <div class="flex items-center gap-2 flex-wrap">
                 <!-- Bouton menu mobile pour l'arborescence -->
-                <button id="mobile-tree-toggle" class="lg:hidden px-3 py-2 rounded-lg bg-gh-bg border border-gh-border text-gh-text hover:bg-gh-hover text-sm flex items-center gap-2">
+                <button id="mobile-tree-toggle" class="lg:hidden px-3 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-gh-text hover:bg-gh-hover text-xs font-medium flex items-center gap-2">
                     <i class="fa-solid fa-folder-tree text-gh-accent"></i>
                     <span>Fichiers</span>
                 </button>
-            </div>
 
-            <!-- Formulaire de recherche de dépôt -->
-            <form id="repo-form" class="flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
-                <div class="relative flex-1">
-                    <span class="absolute inset-y-0 left-3 flex items-center text-gh-muted">
-                        <i class="fa-solid fa-book-bookmark text-sm"></i>
-                    </span>
-                    <input 
-                        type="text" 
-                        id="repo-input" 
-                        placeholder="propriétaire/dépôt (ex: slavko-konc/slavko-konc-pedagogique) ou URL GitHub..." 
-                        value="slavko-konc/slavko-konc-pedagogique"
-                        class="w-full bg-gh-bg border border-gh-border rounded-lg pl-9 pr-4 py-2 text-sm text-white placeholder-gh-muted focus:outline-none focus:border-gh-accent focus:ring-1 focus:ring-gh-accent transition"
-                        required
-                    >
+                <!-- Sélecteur de branche -->
+                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg px-2.5 py-1.5 text-xs">
+                    <i class="fa-solid fa-code-branch text-gh-muted mr-2"></i>
+                    <select id="branch-select" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer pr-1 max-w-[150px]" title="Sélectionner une branche">
+                        <option value="main">main</option>
+                    </select>
                 </div>
-                <button 
-                    type="submit" 
-                    id="load-btn"
-                    class="px-4 py-2 bg-gh-success hover:bg-[#2ea043] text-white font-medium text-sm rounded-lg transition flex items-center justify-center gap-2 shadow-sm shrink-0"
-                >
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <span>Explorer</span>
-                </button>
-            </form>
 
-            <!-- Contrôles API / Token & Quota -->
-            <div class="flex items-center justify-between sm:justify-end gap-2">
+                <!-- Bouton d'actualisation du dépôt -->
+                <button 
+                    id="refresh-repo-btn" 
+                    type="button"
+                    class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-1.5 transition"
+                    title="Actualiser le dépôt"
+                >
+                    <i id="refresh-icon" class="fa-solid fa-arrows-rotate text-gh-accent"></i>
+                    <span class="hidden sm:inline">Actualiser</span>
+                </button>
+
                 <!-- Indicateur de quota API -->
-                <div id="rate-limit-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-xs text-gh-muted" title="Requêtes API GitHub restantes">
+                <div id="rate-limit-badge" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border text-xs text-gh-muted" title="Requêtes API GitHub restantes">
                     <i class="fa-solid fa-gauge-high text-gh-accent"></i>
                     <span id="rate-limit-text">-- / 60</span>
                 </div>
@@ -249,11 +75,11 @@
                 <button 
                     id="toggle-token-btn" 
                     type="button"
-                    class="px-3 py-2 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-2 transition"
+                    class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-xs font-medium text-gh-text flex items-center gap-1.5 transition"
                     title="Configurer un Personal Access Token (PAT) GitHub"
                 >
                     <i class="fa-solid fa-key text-gh-warning"></i>
-                    <span>Token API</span>
+                    <span class="hidden sm:inline">Token API</span>
                     <span id="token-status-dot" class="w-2 h-2 rounded-full bg-gh-muted"></span>
                 </button>
             </div>
@@ -281,32 +107,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- Barre de raccourcis rapides
-        <div class="bg-gh-bg/60 border-t border-gh-border/60 px-4 py-2 overflow-x-auto">
-            <div class="max-w-[1600px] mx-auto flex items-center gap-2 text-xs whitespace-nowrap">
-                <span class="text-gh-muted font-medium mr-1"><i class="fa-solid fa-bolt text-gh-warning mr-1"></i>Populaires :</span>
-                <button type="button" data-repo="slavko-konc/slavko-konc-pedagogique" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    slavko-konc/slavko-konc-pedagogique
-                </button>
-                <button type="button" data-repo="vuejs/core" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    vuejs/core
-                </button>
-                <button type="button" data-repo="tailwindlabs/tailwindcss" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    tailwindlabs/tailwindcss
-                </button>
-                <button type="button" data-repo="torvalds/linux" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    torvalds/linux
-                </button>
-                <button type="button" data-repo="denoland/deno" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    denoland/deno
-                </button>
-                <button type="button" data-repo="sveltejs/svelte" class="quick-repo-btn px-2.5 py-1 rounded-md bg-gh-surface border border-gh-border hover:border-gh-accent hover:text-white text-gh-text transition">
-                    sveltejs/svelte
-                </button>
-            </div>
-        </div>
-        -->
     </header>
 
     <!-- Bandeau d'alerte / Erreurs -->
@@ -323,151 +123,27 @@
         </div>
     </div>
 
-    <!-- Barre d'informations et métadonnées du dépôt -->
-    <section id="repo-meta-bar" class="hidden border-b border-gh-border bg-gh-surface/40">
-        <div class="max-w-[1600px] mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1.5 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <a id="repo-github-link" href="#" target="_blank" rel="noopener noreferrer" class="text-lg font-bold text-gh-accent hover:underline truncate flex items-center gap-2">
-                        <span id="repo-full-name">slavko-konc/slavko-konc-pedagogique</span>
-                        <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-75"></i>
-                    </a>
-                    <span id="repo-visibility" class="px-2 py-0.5 text-[11px] font-medium rounded-full border border-gh-border text-gh-muted">Public</span>
-                    <span id="repo-lang-badge" class="hidden px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-gh-accent/15 text-gh-accent border border-gh-accent/30">JavaScript</span>
-                </div>
-                <p id="repo-description" class="text-xs sm:text-sm text-gh-muted line-clamp-2 max-w-3xl">
-                    Chargement de la description du dépôt...
-                </p>
-            </div>
-
-            <!-- Compteurs & Sélecteur de branche -->
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <!-- Sélecteur de branche -->
-                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg px-2.5 py-1.5 text-xs">
-                    <i class="fa-solid fa-code-branch text-gh-muted mr-2"></i>
-                    <select id="branch-select" class="bg-transparent text-white font-medium focus:outline-none cursor-pointer pr-2 max-w-[160px]">
-                        <option value="main">main</option>
-                    </select>
-                </div>
-
-                <!-- Étoiles -->
-                <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
-                    <i class="fa-regular fa-star text-gh-warning"></i>
-                    <span class="text-gh-muted">Stars</span>
-                    <span id="repo-stars" class="font-semibold text-white">0</span>
-                </div>
-
-                <!-- Forks -->
-                <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
-                    <i class="fa-solid fa-code-fork text-gh-accent"></i>
-                    <span class="text-gh-muted">Forks</span>
-                    <span id="repo-forks" class="font-semibold text-white">0</span>
-                </div>
-
-                <!-- Issues -->
-                <div class="hidden sm:flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg px-3 py-1.5 text-xs">
-                    <i class="fa-regular fa-circle-dot text-gh-success"></i>
-                    <span class="text-gh-muted">Issues</span>
-                    <span id="repo-issues" class="font-semibold text-white">0</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- Zone principale : Barre latérale (Arborescence) + Visionneuse de code -->
     <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row relative">
         
         <!-- Barre latérale : Arborescence des fichiers -->
-        <aside id="sidebar-tree" class="hidden lg:flex flex-col w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-gh-border bg-gh-surface/30 shrink-0 lg:h-[calc(100vh-175px)] lg:sticky lg:top-[175px]">
+        <aside id="sidebar-tree" class="hidden lg:flex flex-col w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-gh-border bg-gh-surface/30 shrink-0 lg:h-[calc(100vh-65px)] lg:sticky lg:top-[65px]">
             
             <!-- Recherche de fichier dans l'arborescence -->
-            <div class="p-3 border-b border-gh-border space-y-2">
-                <div class="relative">
-                    <i class="fa-solid fa-filter absolute left-3 top-1/2 -translate-y-1/2 text-gh-muted text-xs"></i>
-                    <input 
-                        type="text" 
-                        id="file-filter-input" 
-                        placeholder="Filtrer un fichier par nom..." 
-                        class="w-full bg-gh-bg border border-gh-border rounded-lg pl-8 pr-8 py-1.5 text-xs text-white placeholder-gh-muted focus:outline-none focus:border-gh-accent"
-                    >
-                    <button id="clear-filter-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gh-muted hover:text-white text-xs">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-                <div class="flex items-center justify-between text-[11px] text-gh-muted px-1">
-                    <span id="tree-stats">0 éléments</span>
-                    <div class="flex items-center gap-2">
-                        <button id="collapse-all-btn" class="hover:text-gh-accent transition" title="Tout réduire">
-                            <i class="fa-solid fa-compress mr-1"></i>Réduire
-                        </button>
-                        <span>•</span>
-                        <button id="view-readme-btn" class="text-gh-accent hover:underline font-medium">
-                            README.md
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Conteneur de l'arbre -->
-            <div id="file-tree-container" class="flex-1 overflow-y-auto p-2 text-xs select-none">
-                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
-                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
-                    <span>Chargement de l'arborescence...</span>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Zone de visualisation du contenu -->
-        <section class="flex-1 min-w-0 flex flex-col bg-gh-bg">
-            
-            <!-- Fil d'Ariane (Breadcrumb) & Actions sur le fichier -->
-            <div class="bg-gh-surface border-b border-gh-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <!-- Fil d'Ariane -->
-                <nav id="breadcrumb" class="flex items-center flex-wrap gap-1.5 text-xs sm:text-sm font-mono overflow-x-auto">
-                    <span class="text-gh-accent font-semibold">racine</span>
-                </nav>
-
-                <!-- Métadonnées du fichier actif & Boutons -->
-                <div id="file-actions" class="hidden items-center gap-2 text-xs">
-                    <span id="file-meta-info" class="text-gh-muted hidden sm:inline">0 lignes • 0 Ko</span>
-                    <button id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Copier le contenu">
-                        <i class="fa-regular fa-copy"></i>
-                        <span id="copy-btn-text">Copier</span>
-                    </button>
-                    <a id="download-file-btn" href="#" download class="hidden px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text items-center gap-1.5 transition" title="Télécharger le fichier brut">
-                        <i class="fa-solid fa-download text-gh-accent"></i>
-                        <span class="hidden sm:inline">Télécharger</span>
-                    </a>
-                    <a id="raw-file-link" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Voir sur GitHub">
-                        <i class="fa-brands fa-github"></i>
-                        <span class="hidden sm:inline">GitHub</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- Conteneur principal d'affichage (Code, Markdown, Image, Dossier ou État vide) -->
-            <div id="viewer-container" class="flex-1 p-4 sm:p-6 overflow-x-auto">
-                <div class="flex flex-col items-center justify-center h-80 text-gh-muted gap-3">
-                    <i class="fa-solid fa-circle-notch fa-spin text-2xl text-gh-accent"></i>
-                    <p class="text-sm">Initialisation de l'explorateur...</p>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Notification Toast légère -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gh-surface border border-gh-border text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-all">
-        <i id="toast-icon" class="fa-solid fa-circle-check text-gh-success"></i>
-        <span id="toast-message">Action effectuée</span>
-    </div>
-
+<!-- ... existing code ... -->
     <script>
         /**
-         * État global de l'application GitExplorer
+         * Configuration du dépôt verrouillé
+         */
+        const REPO_OWNER = 'slavko-konc';
+        const REPO_NAME = 'slavko-konc-pedagogique';
+
+        /**
+         * État global de l'application
          */
         const state = {
-            owner: 'slavko-konc',
-            repo: 'slavko-konc-pedagogique',
+            owner: REPO_OWNER,
+            repo: REPO_NAME,
             branch: 'main',
             defaultBranch: 'main',
             token: '',
@@ -498,12 +174,8 @@
 
         // Références DOM
         const els = {
-            <!-- 
-                repoForm: document.getElementById('repo-form'),
-                repoInput: document.getElementById('repo-input'),
-            -->
-            loadBtn: document.getElementById('load-btn'),
-            quickRepoBtns: document.querySelectorAll('.quick-repo-btn'),
+            refreshRepoBtn: document.getElementById('refresh-repo-btn'),
+            refreshIcon: document.getElementById('refresh-icon'),
             toggleTokenBtn: document.getElementById('toggle-token-btn'),
             tokenPanel: document.getElementById('token-panel'),
             patInput: document.getElementById('pat-input'),
@@ -515,16 +187,12 @@
             errorTitle: document.getElementById('error-title'),
             errorMessage: document.getElementById('error-message'),
             closeErrorBtn: document.getElementById('close-error-btn'),
-            repoMetaBar: document.getElementById('repo-meta-bar'),
             repoGithubLink: document.getElementById('repo-github-link'),
             repoFullName: document.getElementById('repo-full-name'),
             repoVisibility: document.getElementById('repo-visibility'),
             repoLangBadge: document.getElementById('repo-lang-badge'),
             repoDescription: document.getElementById('repo-description'),
             branchSelect: document.getElementById('branch-select'),
-            repoStars: document.getElementById('repo-stars'),
-            repoForks: document.getElementById('repo-forks'),
-            repoIssues: document.getElementById('repo-issues'),
             mobileTreeToggle: document.getElementById('mobile-tree-toggle'),
             sidebarTree: document.getElementById('sidebar-tree'),
             fileFilterInput: document.getElementById('file-filter-input'),
@@ -610,145 +278,34 @@
             return await res.arrayBuffer();
         }
 
+        /**
+         * Effectue un appel authentifié ou public vers l'API REST GitHub
+         */
+        async function githubFetch(url) {
+            const headers = {
+                'Accept': 'application/vnd.github.v3+json'
+            };
+            if (state.token) {
+                headers['Authorization'] = `Bearer ${state.token}`;
+            }
+
             const response = await fetch(url, { headers });
-
-            // Mise à jour du compteur de quota API depuis les en-têtes
-            const remaining = response.headers.get('X-RateLimit-Remaining');
-            const limit = response.headers.get('X-RateLimit-Limit');
-            if (remaining !== null && limit !== null) {
-                els.rateLimitText.textContent = `${remaining} / ${limit}`;
-                if (parseInt(remaining, 10) < 10) {
-                    els.rateLimitText.classList.add('text-gh-danger', 'font-bold');
-                } else {
-                    els.rateLimitText.classList.remove('text-gh-danger', 'font-bold');
-                }
-            }
-
-            if (!response.ok) {
-                if (response.status === 404) {
-                    throw new Error(`Ressource introuvable (404). Vérifiez que le dépôt "${state.owner}/${state.repo}" existe et qu'il est public.`);
-                }
-                if (response.status === 403 || response.status === 429) {
-                    const resetTime = response.headers.get('X-RateLimit-Reset');
-                    let resetMsg = '';
-                    if (resetTime) {
-                        const date = new Date(parseInt(resetTime, 10) * 1000);
-                        resetMsg = ` Réinitialisation prévue à ${date.toLocaleTimeString('fr-FR')}.`;
-                    }
-                    throw new Error(`Limite de requêtes API GitHub atteinte (${response.status}). Ajoutez un Personal Access Token (bouton "Token API" en haut à droite) pour augmenter votre quota.${resetMsg}`);
-                }
-                if (response.status === 401) {
-                    throw new Error(`Token API invalide ou expiré (401). Veuillez vérifier ou effacer votre Personal Access Token.`);
-                }
-                throw new Error(`Erreur API GitHub (${response.status}) : ${response.statusText}`);
-            }
-
-            return response.json();
-        }
-
+// ... existing code ...
         /**
-         * Analyse la saisie utilisateur ("owner/repo" ou URL GitHub complète)
+         * Charge le dépôt verrouillé slavko-konc/slavko-konc-pedagogique (métadonnées, branches, arborescence, README)
          */
-        function parseRepoInput(input) {
-            const cleaned = input.trim().replace(/\/+$/, '');
-            // Gestion des URLs https://github.com/owner/repo
-            const urlMatch = cleaned.match(/github\.com\/([^\/]+)\/([^\/]+)/i);
-            if (urlMatch) {
-                return { owner: urlMatch[1], repo: urlMatch[2].replace(/\.git$/, '') };
-            }
-            // Gestion du format owner/repo
-            const parts = cleaned.split('/');
-            if (parts.length >= 2 && parts[0] && parts[1]) {
-                return { owner: parts[0], repo: parts[1] };
-            }
-            return null;
-        }
-
-        /**
-         * Formate les grands nombres (ex: 224500 -> 224,5k)
-         */
-        function formatNumber(num) {
-            if (num >= 1000000) return (num / 1000000).toFixed(1).replace('.', ',') + 'M';
-            if (num >= 1000) return (num / 1000).toFixed(1).replace('.', ',') + 'k';
-            return num.toString();
-        }
-
-        /**
-         * Formate la taille d'un fichier en octets
-         */
-        function formatBytes(bytes) {
-            if (!bytes && bytes !== 0) return '';
-            if (bytes < 1024) return `${bytes} o`;
-            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-            return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
-        }
-
-        /**
-         * Décode une chaîne Base64 en UTF-8 proprement (gère les accents et emojis)
-         */
-        function decodeBase64Utf8(base64Str) {
-            const cleanBase64 = base64Str.replace(/\s/g, '');
-            const binaryStr = atob(cleanBase64);
-            const bytes = new Uint8Array(binaryStr.length);
-            for (let i = 0; i < binaryStr.length; i++) {
-                bytes[i] = binaryStr.charCodeAt(i);
-            }
-            return new TextDecoder('utf-8').decode(bytes);
-        }
-
-        /**
-         * Échappe les caractères HTML spéciaux
-         */
-        function escapeHtml(str) {
-            return str
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        /**
-         * Affiche une bannière d'erreur explicite
-         */
-        function showError(title, message) {
-            els.errorTitle.textContent = title;
-            els.errorMessage.textContent = message;
-            els.errorBanner.classList.remove('hidden');
-        }
-
-        function hideError() {
-            els.errorBanner.classList.add('hidden');
-        }
-
-        /**
-         * Affiche une notification toast temporaire
-         */
-        function showToast(message) {
-            els.toastMessage.textContent = message;
-            els.toast.classList.remove('hidden');
-            els.toast.classList.add('flex');
-            setTimeout(() => {
-                els.toast.classList.add('hidden');
-                els.toast.classList.remove('flex');
-            }, 2600);
-        }
-
-        /**
-         * Charge un dépôt complet (métadonnées, branches, arborescence, README)
-         */
-        async function loadRepository(owner, repo, targetBranch = null) {
+        async function loadRepository(targetBranch = null) {
             hideError();
-            state.owner = owner;
-            state.repo = repo;
+            state.owner = REPO_OWNER;
+            state.repo = REPO_NAME;
             state.expandedFolders.clear();
             state.filterQuery = '';
             els.fileFilterInput.value = '';
             els.clearFilterBtn.classList.add('hidden');
 
             // État de chargement UI
-            els.loadBtn.disabled = true;
-            els.loadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Chargement...</span>`;
+            els.refreshRepoBtn.disabled = true;
+            els.refreshIcon.classList.add('fa-spin');
             els.fileTreeContainer.innerHTML = `
                 <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
                     <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
@@ -757,19 +314,16 @@
             `;
 
             try {
-                // 1. Récupération des métadonnées du dépôt
-                const repoData = await githubFetch(`https://api.github.com/repos/${owner}/${repo}`);
+                // 1. Récupération des métadonnées du dépôt et détection automatique de la branche par défaut
+                const repoData = await githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`);
                 state.repoData = repoData;
                 state.defaultBranch = repoData.default_branch;
                 state.branch = targetBranch || repoData.default_branch;
 
-                // Mise à jour de la barre de métadonnées
-                els.repoFullName.textContent = repoData.full_name;
+                // Mise à jour de l'en-tête du dépôt
+                els.repoFullName.textContent = repoData.name;
                 els.repoGithubLink.href = repoData.html_url;
-                els.repoDescription.textContent = repoData.description || 'Aucune description fournie pour ce dépôt.';
-                els.repoStars.textContent = formatNumber(repoData.stargazers_count);
-                els.repoForks.textContent = formatNumber(repoData.forks_count);
-                els.repoIssues.textContent = formatNumber(repoData.open_issues_count);
+                els.repoDescription.textContent = repoData.description || 'Dépôt de ressources pédagogiques';
 
                 if (repoData.language) {
                     els.repoLangBadge.textContent = repoData.language;
@@ -777,12 +331,11 @@
                 } else {
                     els.repoLangBadge.classList.add('hidden');
                 }
-                els.repoMetaBar.classList.remove('hidden');
 
                 // 2. Récupération de la liste des branches (en parallèle avec l'arbre)
                 const [branchesData, treeData] = await Promise.all([
-                    githubFetch(`https://api.github.com/repos/${owner}/${repo}/branches?per_page=100`),
-                    githubFetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(state.branch)}?recursive=1`)
+                    githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/branches?per_page=100`),
+                    githubFetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/trees/${encodeURIComponent(state.branch)}?recursive=1`)
                 ]);
 
                 state.branches = branchesData;
@@ -793,7 +346,7 @@
                 buildTreeStructure(state.flatTree);
                 renderFileTree();
 
-                // 3. Affichage automatique du README.md s'il existe à la racine
+                // 3. Affichage automatique du README.md s'il existe à la racine, sinon vue dossier racine
                 await loadRootReadme();
 
             } catch (err) {
@@ -804,1280 +357,72 @@
                     </div>
                 `;
             } finally {
-                els.loadBtn.disabled = false;
-                els.loadBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i><span>Explorer</span>`;
+                els.refreshRepoBtn.disabled = false;
+                els.refreshIcon.classList.remove('fa-spin');
             }
         }
-
+// ... existing code ...
         /**
-         * Change uniquement de branche sur le dépôt actuel
+         * Rendu d'un fichier Markdown avec Marked.js et bascule Aperçu / Code source
          */
-        async function switchBranch(newBranch) {
-            hideError();
-            state.branch = newBranch;
-            state.expandedFolders.clear();
+        function renderMarkdownView(filename, markdownText) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'border border-gh-border rounded-xl overflow-hidden bg-gh-bg';
 
-            els.fileTreeContainer.innerHTML = `
-                <div class="flex flex-col items-center justify-center h-48 text-gh-muted gap-2">
-                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
-                    <span>Chargement de la branche ${escapeHtml(newBranch)}...</span>
+            const header = document.createElement('div');
+            header.className = 'bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between text-xs';
+            header.innerHTML = `
+                <div class="flex items-center gap-2 text-white font-medium">
+                    <i class="fa-brands fa-markdown text-sky-400"></i>
+                    <span>${escapeHtml(filename)}</span>
                 </div>
-            `;
-
-            try {
-                const treeData = await githubFetch(`https://api.github.com/repos/${state.owner}/${state.repo}/git/trees/${encodeURIComponent(newBranch)}?recursive=1`);
-                state.flatTree = treeData.tree || [];
-                state.isTruncated = !!treeData.truncated;
-                buildTreeStructure(state.flatTree);
-                renderFileTree();
-                await loadRootReadme();
-            } catch (err) {
-                showError('Erreur lors du changement de branche', err.message);
-            }
-        }
-
-        /**
-         * Remplit le menu déroulant des branches
-         */
-        function renderBranchSelector() {
-            els.branchSelect.innerHTML = '';
-            const branchNames = state.branches.map(b => b.name);
-            if (!branchNames.includes(state.branch)) {
-                branchNames.unshift(state.branch);
-            }
-
-            branchNames.forEach(name => {
-                const opt = document.createElement('option');
-                opt.value = name;
-                opt.textContent = name === state.defaultBranch ? `${name} (défaut)` : name;
-                opt.className = 'bg-gh-bg text-white';
-                if (name === state.branch) opt.selected = true;
-                els.branchSelect.appendChild(opt);
-            });
-        }
-
-        /**
-         * Construit une hiérarchie imbriquée à partir de la liste plate de l'API Git Trees
-         */
-        function buildTreeStructure(flatItems) {
-            const root = { name: '', path: '', type: 'tree', children: [] };
-            const map = { '': root };
-
-            // Trier d'abord pour garantir la création des parents avant les enfants
-            const sorted = [...flatItems].sort((a, b) => a.path.localeCompare(b.path));
-
-            for (const item of sorted) {
-                const parts = item.path.split('/');
-                const name = parts[parts.length - 1];
-                const parentPath = parts.slice(0, -1).join('/');
-
-                const node = {
-                    name,
-                    path: item.path,
-                    type: item.type, // 'tree' (dossier) ou 'blob' (fichier)
-                    size: item.size || 0,
-                    sha: item.sha,
-                    children: item.type === 'tree' ? [] : null
-                };
-
-                map[item.path] = node;
-                if (map[parentPath] && map[parentPath].children) {
-                    map[parentPath].children.push(node);
-                }
-            }
-
-            // Trier chaque dossier : dossiers d'abord, puis fichiers par ordre alphabétique
-            const sortChildren = (node) => {
-                if (!node.children) return;
-                node.children.sort((a, b) => {
-                    if (a.type !== b.type) {
-                        return a.type === 'tree' ? -1 : 1;
-                    }
-                    return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
-                });
-                node.children.forEach(sortChildren);
-            };
-
-            sortChildren(root);
-            state.treeMap = map;
-
-            const fileCount = flatItems.filter(i => i.type === 'blob').length;
-            const folderCount = flatItems.filter(i => i.type === 'tree').length;
-            els.treeStats.textContent = `${fileCount} fichiers, ${folderCount} dossiers` + (state.isTruncated ? ' (tronqué)' : '');
-        }
-
-        /**
-         * Retourne l'icône et la couleur FontAwesome adaptées à l'extension du fichier
-         */
-        function getFileIcon(filename) {
-            const lower = filename.toLowerCase();
-            if (lower.endsWith('.pdf')) return { icon: 'fa-solid fa-file-pdf', color: 'text-red-500', badge: 'PDF' };
-            if (lower.endsWith('.ppsx') || lower.endsWith('.pptx') || lower.endsWith('.ppt')) return { icon: 'fa-solid fa-file-powerpoint', color: 'text-orange-500', badge: lower.endsWith('.ppsx') ? 'PPSX' : 'PPTX' };
-            if (lower === 'readme.md' || lower.endsWith('.md')) return { icon: 'fa-brands fa-markdown', color: 'text-sky-400' };
-            if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return { icon: 'fa-brands fa-js', color: 'text-yellow-400' };
-            if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return { icon: 'fa-solid fa-code', color: 'text-blue-400' };
-            if (lower.endsWith('.jsx')) return { icon: 'fa-brands fa-react', color: 'text-cyan-400' };
-            if (lower.endsWith('.vue')) return { icon: 'fa-brands fa-vuejs', color: 'text-emerald-400' };
-            if (lower.endsWith('.html') || lower.endsWith('.htm')) return { icon: 'fa-brands fa-html5', color: 'text-orange-500' };
-            if (lower.endsWith('.css') || lower.endsWith('.scss') || lower.endsWith('.less')) return { icon: 'fa-brands fa-css3-alt', color: 'text-indigo-400' };
-            if (lower.endsWith('.py')) return { icon: 'fa-brands fa-python', color: 'text-blue-300' };
-            if (lower.endsWith('.rs')) return { icon: 'fa-brands fa-rust', color: 'text-orange-400' };
-            if (lower.endsWith('.go')) return { icon: 'fa-brands fa-golang', color: 'text-cyan-300' };
-            if (lower.endsWith('.java') || lower.endsWith('.jar')) return { icon: 'fa-brands fa-java', color: 'text-red-400' };
-            if (lower.endsWith('.php')) return { icon: 'fa-brands fa-php', color: 'text-purple-400' };
-            if (lower.endsWith('.json') || lower.endsWith('.yaml') || lower.endsWith('.yml') || lower.endsWith('.toml')) return { icon: 'fa-solid fa-gears', color: 'text-amber-300' };
-            if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.gif') || lower.endsWith('.svg') || lower.endsWith('.webp')) return { icon: 'fa-regular fa-image', color: 'text-pink-400' };
-            if (lower.includes('license')) return { icon: 'fa-solid fa-scale-balanced', color: 'text-amber-400' };
-            if (lower.startsWith('.git') || lower.includes('docker')) return { icon: 'fa-brands fa-git-alt', color: 'text-orange-400' };
-            return { icon: 'fa-regular fa-file-lines', color: 'text-gh-muted' };
-        }
-
-        /**
-         * Affiche l'arborescence (soit hiérarchique, soit filtrée par recherche)
-         */
-        function renderFileTree() {
-            const query = state.filterQuery.trim().toLowerCase();
-            els.fileTreeContainer.innerHTML = '';
-
-            // Mode recherche par nom de fichier
-            if (query) {
-                const matches = state.flatTree
-                    .filter(item => item.type === 'blob' && item.path.toLowerCase().includes(query))
-                    .slice(0, 150);
-
-                if (matches.length === 0) {
-                    els.fileTreeContainer.innerHTML = `
-                        <div class="p-6 text-center text-gh-muted text-xs">
-                            Aucun fichier ne correspond à « <span class="text-white">${escapeHtml(query)}</span> ».
-                        </div>
-                    `;
-                    return;
-                }
-
-                const list = document.createElement('div');
-                list.className = 'space-y-0.5';
-
-                matches.forEach(file => {
-                    const name = file.path.split('/').pop();
-                    const { icon, color, badge } = getFileIcon(name);
-                    const isActive = state.currentPath === file.path;
-
-                    const btn = document.createElement('button');
-                    btn.className = `w-full text-left px-2.5 py-1.5 rounded-md flex items-center gap-2 transition ${isActive ? 'bg-gh-accent/15 text-white font-medium' : 'text-gh-text hover:bg-gh-hover'}`;
-                    const badgeHtml = badge
-                        ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded ${badge === 'PDF' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'} shrink-0">${badge}</span>`
-                        : '';
-                    btn.innerHTML = `
-                        <i class="${icon} ${color} w-4 text-center shrink-0"></i>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5">
-                                <span class="truncate text-xs">${escapeHtml(name)}</span>
-                                ${badgeHtml}
-                            </div>
-                            <div class="truncate text-[10px] text-gh-muted">${escapeHtml(file.path)}</div>
-                        </div>
-                    `;
-                    btn.addEventListener('click', () => {
-                        openFile(file.path);
-                        closeMobileSidebar();
-                    });
-                    list.appendChild(btn);
-                });
-
-                els.fileTreeContainer.appendChild(list);
-                return;
-            }
-
-            // Mode arborescence hiérarchique
-            const rootNode = state.treeMap[''];
-            if (!rootNode || !rootNode.children || rootNode.children.length === 0) {
-                els.fileTreeContainer.innerHTML = `
-                    <div class="p-6 text-center text-gh-muted text-xs">
-                        Ce dépôt semble vide.
-                    </div>
-                `;
-                return;
-            }
-
-            const fragment = document.createDocumentFragment();
-            renderTreeNodes(rootNode.children, 0, fragment);
-            els.fileTreeContainer.appendChild(fragment);
-        }
-
-        /**
-         * Rendu récursif des nœuds visibles de l'arbre
-         */
-        function renderTreeNodes(nodes, depth, container) {
-            nodes.forEach(node => {
-                const isFolder = node.type === 'tree';
-                const isExpanded = state.expandedFolders.has(node.path);
-                const isActive = state.currentPath === node.path;
-
-                const row = document.createElement('button');
-                row.className = `w-full text-left py-1.5 pr-2 rounded-md flex items-center gap-1.5 transition group ${isActive ? 'bg-gh-accent/15 text-white font-medium' : 'text-gh-text hover:bg-gh-hover'}`;
-                row.style.paddingLeft = `${depth * 14 + 8}px`;
-
-                if (isFolder) {
-                    row.innerHTML = `
-                        <i class="fa-solid fa-chevron-right text-[10px] text-gh-muted w-3 text-center transition-transform ${isExpanded ? 'rotate-90' : ''}"></i>
-                        <i class="fa-solid ${isExpanded ? 'fa-folder-open' : 'fa-folder'} text-gh-accent w-4 text-center shrink-0"></i>
-                        <span class="truncate">${escapeHtml(node.name)}</span>
-                    `;
-                    row.addEventListener('click', () => {
-                        if (state.expandedFolders.has(node.path)) {
-                            state.expandedFolders.delete(node.path);
-                        } else {
-                            state.expandedFolders.add(node.path);
-                        }
-                        renderFileTree();
-                        renderFolderOverview(node.path);
-                    });
-                } else {
-                    const { icon, color, badge } = getFileIcon(node.name);
-                    const badgeHtml = badge
-                        ? `<span class="px-1.5 py-0.2 text-[9px] font-bold rounded ${badge === 'PDF' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'} shrink-0">${badge}</span>`
-                        : '';
-                    row.innerHTML = `
-                        <span class="w-3 shrink-0"></span>
-                        <i class="${icon} ${color} w-4 text-center shrink-0"></i>
-                        <span class="truncate flex-1">${escapeHtml(node.name)}</span>
-                        ${badgeHtml}
-                    `;
-                    row.addEventListener('click', () => {
-                        openFile(node.path);
-                        closeMobileSidebar();
-                    });
-                }
-
-                container.appendChild(row);
-
-                if (isFolder && isExpanded && node.children) {
-                    renderTreeNodes(node.children, depth + 1, container);
-                }
-            });
-        }
-
-        /**
-         * Déplie tous les dossiers parents d'un chemin donné
-         */
-        function expandParents(filePath) {
-            const parts = filePath.split('/');
-            let acc = '';
-            for (let i = 0; i < parts.length - 1; i++) {
-                acc = acc ? `${acc}/${parts[i]}` : parts[i];
-                state.expandedFolders.add(acc);
-            }
-        }
-
-        /**
-         * Met à jour le fil d'Ariane (Breadcrumb)
-         */
-        function updateBreadcrumb(path) {
-            els.breadcrumb.innerHTML = '';
-
-            // Bouton racine (nom du dépôt)
-            const rootBtn = document.createElement('button');
-            rootBtn.className = 'text-gh-accent hover:underline font-semibold';
-            rootBtn.textContent = state.repo;
-            rootBtn.addEventListener('click', () => renderFolderOverview(''));
-            els.breadcrumb.appendChild(rootBtn);
-
-            if (!path) return;
-
-            const parts = path.split('/');
-            let currentAcc = '';
-
-            parts.forEach((part, index) => {
-                const sep = document.createElement('span');
-                sep.className = 'text-gh-muted';
-                sep.textContent = '/';
-                els.breadcrumb.appendChild(sep);
-
-                currentAcc = currentAcc ? `${currentAcc}/${part}` : part;
-                const targetPath = currentAcc;
-                const isLast = index === parts.length - 1;
-
-                if (isLast) {
-                    const span = document.createElement('span');
-                    span.className = 'text-white font-semibold';
-                    span.textContent = part;
-                    els.breadcrumb.appendChild(span);
-                } else {
-                    const btn = document.createElement('button');
-                    btn.className = 'text-gh-accent hover:underline';
-                    btn.textContent = part;
-                    btn.addEventListener('click', () => {
-                        state.expandedFolders.add(targetPath);
-                        renderFileTree();
-                        renderFolderOverview(targetPath);
-                    });
-                    els.breadcrumb.appendChild(btn);
-                }
-            });
-        }
-
-        /**
-         * Affiche le contenu d'un dossier dans la zone principale (comme sur GitHub)
-         */
-        function renderFolderOverview(folderPath) {
-            state.currentPath = folderPath;
-            state.currentRawContent = '';
-            els.fileActions.classList.add('hidden');
-            els.fileActions.classList.remove('flex');
-            updateBreadcrumb(folderPath);
-            renderFileTree();
-
-            const folderNode = state.treeMap[folderPath];
-            if (!folderNode || !folderNode.children) return;
-
-            const rowsHtml = folderNode.children.map(child => {
-                const isFolder = child.type === 'tree';
-                const { icon, color } = isFolder
-                    ? { icon: 'fa-solid fa-folder', color: 'text-gh-accent' }
-                    : getFileIcon(child.name);
-
-                return `
-                    <tr class="border-b border-gh-border/60 hover:bg-gh-hover/70 transition cursor-pointer folder-item-row" data-path="${escapeHtml(child.path)}" data-type="${child.type}">
-                        <td class="py-2.5 px-4 flex items-center gap-2.5 text-sm">
-                            <i class="${icon} ${color} w-4 text-center"></i>
-                            <span class="text-gh-text hover:text-gh-accent font-medium">${escapeHtml(child.name)}</span>
-                        </td>
-                        <td class="py-2.5 px-4 text-right text-xs text-gh-muted font-mono">
-                            ${isFolder ? 'Dossier' : formatBytes(child.size)}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            els.viewerContainer.innerHTML = `
-                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-surface/40">
-                    <div class="bg-gh-surface px-4 py-2.5 border-b border-gh-border flex items-center justify-between text-xs text-gh-muted">
-                        <span><i class="fa-regular fa-folder-open mr-2 text-gh-accent"></i>Contenu du dossier <strong>${escapeHtml(folderPath || '/')}</strong></span>
-                        <span>${folderNode.children.length} éléments</span>
-                    </div>
-                    <table class="w-full text-left border-collapse">
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
-                </div>
-            `;
-
-            // Écouteurs de clic sur les lignes du dossier
-            els.viewerContainer.querySelectorAll('.folder-item-row').forEach(row => {
-                row.addEventListener('click', () => {
-                    const p = row.getAttribute('data-path');
-                    const t = row.getAttribute('data-type');
-                    if (t === 'tree') {
-                        state.expandedFolders.add(p);
-                        renderFolderOverview(p);
-                    } else {
-                        openFile(p);
-                    }
-                });
-            });
-        }
-
-        /**
-         * Recherche et affiche le README.md à la racine du dépôt
-         */
-        async function loadRootReadme() {
-            const readmeItem = state.flatTree.find(item =>
-                item.type === 'blob' && /^readme(\.(md|markdown|txt))?$/i.test(item.path)
-            );
-
-            if (readmeItem) {
-                await openFile(readmeItem.path);
-            } else {
-                renderFolderOverview('');
-            }
-        }
-
-        /**
-         * Charge et affiche un fichier (Code avec coloration, Markdown rendu, Image, PDF ou PPSX/PPTX)
-         */
-        async function openFile(filePath) {
-            hideError();
-            cleanupObjectUrls();
-            state.currentPath = filePath;
-            expandParents(filePath);
-            renderFileTree();
-            updateBreadcrumb(filePath);
-
-            els.downloadFileBtn.classList.add('hidden');
-            els.downloadFileBtn.classList.remove('flex');
-
-            els.viewerContainer.innerHTML = `
-                <div class="flex flex-col items-center justify-center h-64 text-gh-muted gap-2">
-                    <i class="fa-solid fa-spinner fa-spin text-xl text-gh-accent"></i>
-                    <span class="text-xs">Chargement de ${escapeHtml(filePath)}...</span>
-                </div>
-            `;
-
-            try {
-                const lowerPath = filePath.toLowerCase();
-                const fileName = filePath.split('/').pop();
-                const isPdf = lowerPath.endsWith('.pdf');
-                const isPpsx = lowerPath.endsWith('.ppsx') || lowerPath.endsWith('.pptx');
-                const isLegacyPpt = lowerPath.endsWith('.ppt');
-
-                const githubBlobUrl = `https://github.com/${state.owner}/${state.repo}/blob/${encodeURIComponent(state.branch)}/${filePath.split('/').map(encodeURIComponent).join('/')}`;
-                els.rawFileLink.href = githubBlobUrl;
-                els.fileActions.classList.remove('hidden');
-                els.fileActions.classList.add('flex');
-
-                // =========================================================
-                // CAS SPÉCIAL 1 : Fichier PDF (.pdf) via PDF.js
-                // =========================================================
-                if (isPdf) {
-                    state.currentRawContent = '';
-                    els.copyCodeBtn.classList.add('hidden');
-                    const treeNode = state.treeMap[filePath];
-                    els.fileMetaInfo.textContent = `Document PDF${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
-
-                    const arrayBuffer = await fetchBinaryFileArrayBuffer(filePath);
-                    const pdfBlob = new Blob([arrayBuffer], { type: 'application/pdf' });
-                    const blobUrl = URL.createObjectURL(pdfBlob);
-                    state.activeObjectUrls.push(blobUrl);
-
-                    els.downloadFileBtn.href = blobUrl;
-                    els.downloadFileBtn.download = fileName;
-                    els.downloadFileBtn.classList.remove('hidden');
-                    els.downloadFileBtn.classList.add('flex');
-
-                    await renderPdfViewer(fileName, arrayBuffer, blobUrl);
-                    return;
-                }
-
-                // =========================================================
-                // CAS SPÉCIAL 2 : Présentation PowerPoint (.ppsx / .pptx)
-                // =========================================================
-                if (isPpsx) {
-                    state.currentRawContent = '';
-                    els.copyCodeBtn.classList.add('hidden');
-                    const treeNode = state.treeMap[filePath];
-                    els.fileMetaInfo.textContent = `Présentation ${fileName.split('.').pop().toUpperCase()}${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
-
-                    const arrayBuffer = await fetchBinaryFileArrayBuffer(filePath);
-                    const ppsxBlob = new Blob([arrayBuffer], {
-                        type: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow'
-                    });
-                    const blobUrl = URL.createObjectURL(ppsxBlob);
-                    state.activeObjectUrls.push(blobUrl);
-
-                    els.downloadFileBtn.href = blobUrl;
-                    els.downloadFileBtn.download = fileName;
-                    els.downloadFileBtn.classList.remove('hidden');
-                    els.downloadFileBtn.classList.add('flex');
-
-                    await renderPpsxViewer(fileName, arrayBuffer);
-                    return;
-                }
-
-                // =========================================================
-                // CAS SPÉCIAL 3 : Ancien format binaire .ppt (non OpenXML)
-                // =========================================================
-                if (isLegacyPpt) {
-                    state.currentRawContent = '';
-                    els.copyCodeBtn.classList.add('hidden');
-                    const treeNode = state.treeMap[filePath];
-                    els.fileMetaInfo.textContent = `Présentation PPT${treeNode && treeNode.size ? ' • ' + formatBytes(treeNode.size) : ''}`;
-
-                    els.viewerContainer.innerHTML = `
-                        <div class="border border-gh-border rounded-xl p-8 text-center bg-gh-surface/30 space-y-3">
-                            <i class="fa-solid fa-file-powerpoint text-4xl text-orange-500"></i>
-                            <h3 class="text-white font-semibold">Format binaire PowerPoint hérité (.ppt)</h3>
-                            <p class="text-xs text-gh-muted max-w-md mx-auto">
-                                L'aperçu intégré prend en charge les formats modernes OpenXML (<strong>.ppsx</strong> et <strong>.pptx</strong>). Vous pouvez ouvrir ou télécharger ce fichier directement depuis GitHub.
-                            </p>
-                            <a href="${githubBlobUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
-                                <i class="fa-brands fa-github"></i>
-                                <span>Voir sur GitHub</span>
-                            </a>
-                        </div>
-                    `;
-                    return;
-                }
-
-                // =========================================================
-                // AUTRES FICHIERS (Code, Markdown, Images) via Contents API
-                // =========================================================
-                const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-                const fileData = await githubFetch(
-                    `https://api.github.com/repos/${state.owner}/${state.repo}/contents/${encodedPath}?ref=${encodeURIComponent(state.branch)}`
-                );
-
-                els.rawFileLink.href = fileData.html_url || githubBlobUrl;
-
-                const lowerName = fileData.name.toLowerCase();
-                const isImage = /\.(png|jpg|jpeg|gif|webp|svg|ico)$/i.test(lowerName);
-                const isMarkdown = /\.(md|markdown)$/i.test(lowerName);
-
-                // Cas 1 : Fichier image
-                if (isImage && fileData.download_url) {
-                    state.currentRawContent = '';
-                    els.copyCodeBtn.classList.add('hidden');
-                    els.fileMetaInfo.textContent = `Image • ${formatBytes(fileData.size)}`;
-
-                    els.viewerContainer.innerHTML = `
-                        <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-surface/30">
-                            <div class="bg-gh-surface px-4 py-2 border-b border-gh-border text-xs text-gh-muted flex justify-between">
-                                <span>Aperçu de l'image</span>
-                                <span>${formatBytes(fileData.size)}</span>
-                            </div>
-                            <div class="p-8 flex items-center justify-center bg-[#090c10]">
-                                <img src="${fileData.download_url}" alt="${escapeHtml(fileData.name)}" class="max-h-[70vh] rounded-lg shadow-md border border-gh-border">
-                            </div>
-                        </div>
-                    `;
-                    return;
-                }
-
-                // Cas 2 : Fichier trop volumineux (> 1 Mo via API Contents)
-                if (!fileData.content && fileData.encoding !== 'base64') {
-                    state.currentRawContent = '';
-                    els.copyCodeBtn.classList.add('hidden');
-                    els.fileMetaInfo.textContent = formatBytes(fileData.size);
-
-                    els.viewerContainer.innerHTML = `
-                        <div class="border border-gh-border rounded-xl p-8 text-center bg-gh-surface/30 space-y-3">
-                            <i class="fa-solid fa-file-zipper text-3xl text-gh-warning"></i>
-                            <h3 class="text-white font-semibold">Fichier volumineux ou binaire (${formatBytes(fileData.size)})</h3>
-                            <p class="text-xs text-gh-muted max-w-md mx-auto">
-                                L'API GitHub ne permet pas d'afficher directement les fichiers de plus de 1 Mo ou les archives binaires.
-                            </p>
-                            <a href="${fileData.html_url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gh-accent text-gh-bg font-semibold text-xs hover:opacity-90 transition">
-                                <i class="fa-brands fa-github"></i>
-                                <span>Ouvrir sur GitHub</span>
-                            </a>
-                        </div>
-                    `;
-                    return;
-                }
-
-                // Décodage du texte UTF-8
-                const decodedText = decodeBase64Utf8(fileData.content);
-                state.currentRawContent = decodedText;
-                els.copyCodeBtn.classList.remove('hidden');
-
-                const linesCount = decodedText.split('\n').length;
-                els.fileMetaInfo.textContent = `${linesCount} lignes • ${formatBytes(fileData.size)}`;
-
-                // Cas 3 : Fichier Markdown (rendu HTML propre + bascule Code brut)
-                if (isMarkdown) {
-                    renderMarkdownView(fileData.name, decodedText);
-                    return;
-                }
-
-                // Cas 4 : Fichier code source avec coloration syntaxique & numéros de ligne
-                renderCodeView(fileData.name, decodedText);
-
-            } catch (err) {
-                showError('Impossible de lire le fichier', err.message);
-                els.viewerContainer.innerHTML = `
-                    <div class="p-8 text-center text-gh-muted text-sm">
-                        Une erreur est survenue lors du chargement de ce fichier.
-                    </div>
-                `;
-            }
-        }
-
-        // =====================================================================
-        // MOTEUR DE RENDU PDF (.pdf) AVEC PDF.JS
-        // =====================================================================
-
-        /**
-         * Initialise et affiche la visionneuse PDF interactive avec pagination et zoom
-         */
-        async function renderPdfViewer(filename, arrayBuffer, blobUrl) {
-            if (!window.pdfjsLib) {
-                throw new Error("La bibliothèque PDF.js n'a pas pu être chargée depuis le CDN.");
-            }
-
-            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-            const pdfDoc = await loadingTask.promise;
-
-            state.pdfState = {
-                doc: pdfDoc,
-                pageNum: 1,
-                numPages: pdfDoc.numPages,
-                scale: 1.25,
-                fitWidth: true,
-                rendering: false
-            };
-
-            els.fileMetaInfo.textContent = `PDF • ${pdfDoc.numPages} page${pdfDoc.numPages > 1 ? 's' : ''} • ${formatBytes(arrayBuffer.byteLength)}`;
-
-            els.viewerContainer.innerHTML = `
-                <div class="border border-gh-border rounded-xl overflow-hidden bg-gh-bg flex flex-col">
-                    <!-- Barre d'outils PDF -->
-                    <div class="bg-gh-surface px-4 py-2.5 border-b border-gh-border flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-2 text-xs font-medium text-white">
-                            <i class="fa-solid fa-file-pdf text-red-500 text-sm"></i>
-                            <span class="truncate max-w-[200px] sm:max-w-xs">${escapeHtml(filename)}</span>
-                        </div>
-
-                        <!-- Navigation entre pages -->
-                        <div class="flex items-center gap-1.5 bg-gh-bg border border-gh-border rounded-lg p-1 text-xs">
-                            <button id="pdf-prev-btn" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" title="Page précédente">
-                                <i class="fa-solid fa-chevron-left"></i>
-                            </button>
-                            <div class="flex items-center gap-1 px-1.5 text-gh-muted">
-                                <span>Page</span>
-                                <input id="pdf-page-input" type="number" min="1" max="${pdfDoc.numPages}" value="1" class="w-12 bg-gh-surface border border-gh-border rounded px-1.5 py-0.5 text-center text-white font-mono focus:outline-none focus:border-gh-accent">
-                                <span>/ ${pdfDoc.numPages}</span>
-                            </div>
-                            <button id="pdf-next-btn" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" title="Page suivante">
-                                <i class="fa-solid fa-chevron-right"></i>
-                            </button>
-                        </div>
-
-                        <!-- Contrôles de zoom & plein écran -->
-                        <div class="flex items-center gap-1.5 text-xs">
-                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-1">
-                                <button id="pdf-zoom-out" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text transition" title="Zoom arrière">
-                                    <i class="fa-solid fa-magnifying-glass-minus"></i>
-                                </button>
-                                <span id="pdf-zoom-label" class="px-2 font-mono text-gh-text min-w-[54px] text-center">Auto</span>
-                                <button id="pdf-zoom-in" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-text transition" title="Zoom avant">
-                                    <i class="fa-solid fa-magnifying-glass-plus"></i>
-                                </button>
-                                <button id="pdf-fit-width" class="px-2 py-1 rounded hover:bg-gh-hover text-gh-accent font-medium transition border-l border-gh-border ml-1" title="Ajuster à la largeur">
-                                    Ajuster
-                                </button>
-                            </div>
-                            <a href="${blobUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-gh-bg border border-gh-border hover:bg-gh-hover text-gh-text flex items-center gap-1.5 transition" title="Ouvrir le PDF dans un nouvel onglet">
-                                <i class="fa-solid fa-up-right-from-square"></i>
-                                <span class="hidden md:inline">Nouvel onglet</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Zone d'affichage du canvas PDF -->
-                    <div id="pdf-canvas-wrapper" class="bg-[#090c10] p-4 sm:p-6 overflow-auto flex justify-center items-start min-h-[520px] max-h-[78vh]">
-                        <canvas id="pdf-render-canvas" class="shadow-2xl rounded border border-gh-border/60 bg-white"></canvas>
-                    </div>
-                </div>
-            `;
-
-            const prevBtn = document.getElementById('pdf-prev-btn');
-            const nextBtn = document.getElementById('pdf-next-btn');
-            const pageInput = document.getElementById('pdf-page-input');
-            const zoomOutBtn = document.getElementById('pdf-zoom-out');
-            const zoomInBtn = document.getElementById('pdf-zoom-in');
-            const fitWidthBtn = document.getElementById('pdf-fit-width');
-
-            prevBtn.addEventListener('click', () => {
-                if (state.pdfState.pageNum > 1) {
-                    renderPdfPage(state.pdfState.pageNum - 1);
-                }
-            });
-
-            nextBtn.addEventListener('click', () => {
-                if (state.pdfState.pageNum < state.pdfState.numPages) {
-                    renderPdfPage(state.pdfState.pageNum + 1);
-                }
-            });
-
-            pageInput.addEventListener('change', (e) => {
-                let target = parseInt(e.target.value, 10);
-                if (isNaN(target) || target < 1) target = 1;
-                if (target > state.pdfState.numPages) target = state.pdfState.numPages;
-                renderPdfPage(target);
-            });
-
-            zoomOutBtn.addEventListener('click', () => {
-                state.pdfState.fitWidth = false;
-                state.pdfState.scale = Math.max(0.5, +(state.pdfState.scale - 0.2).toFixed(2));
-                renderPdfPage(state.pdfState.pageNum);
-            });
-
-            zoomInBtn.addEventListener('click', () => {
-                state.pdfState.fitWidth = false;
-                state.pdfState.scale = Math.min(3.0, +(state.pdfState.scale + 0.2).toFixed(2));
-                renderPdfPage(state.pdfState.pageNum);
-            });
-
-            fitWidthBtn.addEventListener('click', () => {
-                state.pdfState.fitWidth = true;
-                renderPdfPage(state.pdfState.pageNum);
-            });
-
-            await renderPdfPage(1);
-        }
-
-        /**
-         * Dessine une page spécifique du PDF sur le canvas haute résolution (HiDPI)
-         */
-        async function renderPdfPage(num) {
-            const pdfState = state.pdfState;
-            if (!pdfState.doc || pdfState.rendering) return;
-            pdfState.rendering = true;
-            pdfState.pageNum = num;
-
-            const canvas = document.getElementById('pdf-render-canvas');
-            const wrapper = document.getElementById('pdf-canvas-wrapper');
-            const prevBtn = document.getElementById('pdf-prev-btn');
-            const nextBtn = document.getElementById('pdf-next-btn');
-            const pageInput = document.getElementById('pdf-page-input');
-            const zoomLabel = document.getElementById('pdf-zoom-label');
-
-            if (!canvas || !wrapper) {
-                pdfState.rendering = false;
-                return;
-            }
-
-            try {
-                const page = await pdfState.doc.getPage(num);
-                const unscaledViewport = page.getViewport({ scale: 1 });
-
-                if (pdfState.fitWidth) {
-                    const availableWidth = Math.max(280, wrapper.clientWidth - 48);
-                    pdfState.scale = Math.min(2.0, availableWidth / unscaledViewport.width);
-                }
-
-                const viewport = page.getViewport({ scale: pdfState.scale });
-                const dpr = window.devicePixelRatio || 1;
-                const ctx = canvas.getContext('2d');
-
-                canvas.width = Math.floor(viewport.width * dpr);
-                canvas.height = Math.floor(viewport.height * dpr);
-                canvas.style.width = `${Math.floor(viewport.width)}px`;
-                canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-                await page.render({
-                    canvasContext: ctx,
-                    viewport: viewport
-                }).promise;
-
-                if (pageInput) pageInput.value = num;
-                if (prevBtn) prevBtn.disabled = num <= 1;
-                if (nextBtn) nextBtn.disabled = num >= pdfState.numPages;
-                if (zoomLabel) {
-                    zoomLabel.textContent = pdfState.fitWidth
-                        ? `${Math.round(pdfState.scale * 100)}%`
-                        : `${Math.round(pdfState.scale * 100)}%`;
-                }
-            } finally {
-                pdfState.rendering = false;
-            }
-        }
-
-        // =====================================================================
-        // MOTEUR D'EXTRACTION & DE RENDU PPSX / PPTX (OPENXML VIA JSZIP)
-        // =====================================================================
-
-        /**
-         * Décompresse et analyse une présentation OpenXML (.ppsx / .pptx)
-         */
-        async function parsePpsxArchive(arrayBuffer) {
-            if (!window.JSZip) {
-                throw new Error("La bibliothèque JSZip n'a pas pu être chargée depuis le CDN.");
-            }
-
-            const zip = await JSZip.loadAsync(arrayBuffer);
-            const parser = new DOMParser();
-
-            // 1. Lister et trier numériquement les fichiers de diapositives (ppt/slides/slide1.xml, slide2.xml...)
-            const slideEntries = Object.keys(zip.files)
-                .filter(path => /^ppt\/slides\/slide\d+\.xml$/i.test(path))
-                .sort((a, b) => {
-                    const numA = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
-                    const numB = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
-                    return numA - numB;
-                });
-
-            if (slideEntries.length === 0) {
-                throw new Error("Aucune diapositive valide n'a été trouvée dans cette archive PowerPoint.");
-            }
-
-            // Cache des images extraites (chemin dans le zip -> Blob URL)
-            const mediaUrlCache = {};
-            async function getMediaBlobUrl(zipMediaPath) {
-                if (mediaUrlCache[zipMediaPath]) return mediaUrlCache[zipMediaPath];
-                const fileEntry = zip.file(zipMediaPath);
-                if (!fileEntry) return null;
-
-                const ext = zipMediaPath.split('.').pop().toLowerCase();
-                const mimeMap = {
-                    png: 'image/png',
-                    jpg: 'image/jpeg',
-                    jpeg: 'image/jpeg',
-                    gif: 'image/gif',
-                    svg: 'image/svg+xml',
-                    webp: 'image/webp',
-                    bmp: 'image/bmp'
-                };
-                const mime = mimeMap[ext] || 'application/octet-stream';
-                const u8 = await fileEntry.async('uint8array');
-                const blob = new Blob([u8], { type: mime });
-                const url = URL.createObjectURL(blob);
-                state.activeObjectUrls.push(url);
-                mediaUrlCache[zipMediaPath] = url;
-                return url;
-            }
-
-            // Helper pour récupérer les éléments XML indépendamment du préfixe de namespace
-            const byLocalName = (root, localName) => {
-                const all = root.getElementsByTagName('*');
-                const res = [];
-                for (let i = 0; i < all.length; i++) {
-                    if (all[i].localName === localName) res.push(all[i]);
-                }
-                return res;
-            };
-
-            const slides = [];
-
-            for (const slidePath of slideEntries) {
-                const slideNum = parseInt(slidePath.match(/slide(\d+)\.xml/i)[1], 10);
-                const xmlText = await zip.file(slidePath).async('text');
-                const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
-
-                // 2. Charger le fichier de relations (_rels/slideN.xml.rels) pour résoudre les images et notes
-                const relsPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
-                const relMap = {};
-                let notesTargetPath = null;
-
-                if (zip.file(relsPath)) {
-                    const relsText = await zip.file(relsPath).async('text');
-                    const relsDoc = parser.parseFromString(relsText, 'application/xml');
-                    const relNodes = byLocalName(relsDoc, 'Relationship');
-                    relNodes.forEach(rel => {
-                        const id = rel.getAttribute('Id');
-                        const target = rel.getAttribute('Target') || '';
-                        const type = rel.getAttribute('Type') || '';
-                        if (id && target) {
-                            // Normalisation du chemin relatif (ex: ../media/image1.png -> ppt/media/image1.png)
-                            const normalized = target.startsWith('../')
-                                ? 'ppt/' + target.replace(/^\.\.\//, '')
-                                : (target.startsWith('/') ? target.slice(1) : `ppt/slides/${target}`);
-                            relMap[id] = normalized;
-                            if (type.includes('/notesSlide')) {
-                                notesTargetPath = normalized;
-                            }
-                        }
-                    });
-                }
-
-                // 3. Extraction des formes de texte (<p:sp>) : Titres & Paragraphes
-                let title = '';
-                const textBlocks = [];
-                const spNodes = byLocalName(xmlDoc, 'sp');
-
-                spNodes.forEach(sp => {
-                    const phNodes = byLocalName(sp, 'ph');
-                    const phType = phNodes.length > 0 ? (phNodes[0].getAttribute('type') || '') : '';
-                    const isTitlePlaceholder = phType === 'title' || phType === 'ctrTitle';
-
-                    const pNodes = byLocalName(sp, 'p');
-                    const paragraphs = [];
-
-                    pNodes.forEach(p => {
-                        const pPr = byLocalName(p, 'pPr')[0];
-                        const lvl = pPr && pPr.getAttribute('lvl') ? parseInt(pPr.getAttribute('lvl'), 10) : 0;
-                        const hasBulletNone = pPr ? byLocalName(pPr, 'buNone').length > 0 : false;
-                        const hasExplicitBullet = pPr ? (
-                            byLocalName(pPr, 'buChar').length > 0 ||
-                            byLocalName(pPr, 'buAutoNum').length > 0 ||
-                            byLocalName(pPr, 'buBlip').length > 0
-                        ) : false;
-
-                        // Extraction des segments de texte (<a:r>) avec gras/italique
-                        const runs = [];
-                        const childNodes = p.childNodes;
-                        for (let i = 0; i < childNodes.length; i++) {
-                            const child = childNodes[i];
-                            if (child.localName === 'r') {
-                                const rPr = byLocalName(child, 'rPr')[0];
-                                const isBold = rPr && rPr.getAttribute('b') === '1';
-                                const isItalic = rPr && rPr.getAttribute('i') === '1';
-                                const tNodes = byLocalName(child, 't');
-                                const textVal = tNodes.map(t => t.textContent).join('');
-                                if (textVal) {
-                                    runs.push({ text: textVal, bold: isBold, italic: isItalic });
-                                }
-                            } else if (child.localName === 'fld') {
-                                // Champs dynamiques (ex: numéro de diapositive, date)
-                                const tNodes = byLocalName(child, 't');
-                                const textVal = tNodes.map(t => t.textContent).join('');
-                                if (textVal && phType !== 'sldNum') {
-                                    runs.push({ text: textVal, bold: false, italic: false });
-                                }
-                            }
-                        }
-
-                        const plainText = runs.map(r => r.text).join('').trim();
-                        if (plainText) {
-                            paragraphs.push({
-                                text: plainText,
-                                runs,
-                                lvl,
-                                isBullet: !isTitlePlaceholder && !hasBulletNone && (hasExplicitBullet || lvl > 0 || pNodes.length > 1)
-                            });
-                        }
-                    });
-
-                    if (paragraphs.length === 0) return;
-
-                    if (isTitlePlaceholder && !title) {
-                        title = paragraphs.map(p => p.text).join(' ');
-                    } else if (phType !== 'sldNum' && phType !== 'dt' && phType !== 'ftr') {
-                        textBlocks.push({ paragraphs });
-                    }
-                });
-
-                // Si aucun placeholder de titre explicite n'existe, utiliser le premier bloc court comme titre
-                if (!title && textBlocks.length > 0 && textBlocks[0].paragraphs.length === 1 && textBlocks[0].paragraphs[0].text.length <= 110) {
-                    title = textBlocks.shift().paragraphs[0].text;
-                }
-
-                // 4. Extraction des tableaux (<a:tbl>)
-                const tables = [];
-                const tblNodes = byLocalName(xmlDoc, 'tbl');
-                tblNodes.forEach(tbl => {
-                    const rows = [];
-                    const trNodes = byLocalName(tbl, 'tr');
-                    trNodes.forEach(tr => {
-                        const cells = [];
-                        const tcNodes = byLocalName(tr, 'tc');
-                        tcNodes.forEach(tc => {
-                            const cellTexts = byLocalName(tc, 't').map(t => t.textContent).join('').trim();
-                            cells.push(cellTexts);
-                        });
-                        if (cells.length > 0) rows.push(cells);
-                    });
-                    if (rows.length > 0) tables.push(rows);
-                });
-
-                // 5. Extraction des images embarquées (<p:pic> -> <a:blip r:embed="rIdX">)
-                const images = [];
-                const picNodes = byLocalName(xmlDoc, 'pic');
-                for (const pic of picNodes) {
-                    const blips = byLocalName(pic, 'blip');
-                    for (const blip of blips) {
-                        const embedId = blip.getAttribute('r:embed') || blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
-                        if (embedId && relMap[embedId]) {
-                            const mediaUrl = await getMediaBlobUrl(relMap[embedId]);
-                            if (mediaUrl) {
-                                const cNvPr = byLocalName(pic, 'cNvPr')[0];
-                                const alt = cNvPr ? (cNvPr.getAttribute('descr') || cNvPr.getAttribute('name') || `Image ${images.length + 1}`) : `Image ${images.length + 1}`;
-                                images.push({ url: mediaUrl, alt });
-                            }
-                        }
-                    }
-                }
-
-                // 6. Extraction des notes du présentateur (notesSlideN.xml)
-                let notes = '';
-                const fallbackNotesPath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
-                const actualNotesPath = (notesTargetPath && zip.file(notesTargetPath))
-                    ? notesTargetPath
-                    : (zip.file(fallbackNotesPath) ? fallbackNotesPath : null);
-
-                if (actualNotesPath) {
-                    const notesXml = await zip.file(actualNotesPath).async('text');
-                    const notesDoc = parser.parseFromString(notesXml, 'application/xml');
-                    const noteSpNodes = byLocalName(notesDoc, 'sp');
-                    const noteLines = [];
-                    noteSpNodes.forEach(sp => {
-                        const ph = byLocalName(sp, 'ph')[0];
-                        const phType = ph ? (ph.getAttribute('type') || '') : '';
-                        // Ignorer le numéro de page des notes
-                        if (phType === 'sldNum') return;
-                        byLocalName(sp, 'p').forEach(p => {
-                            const line = byLocalName(p, 't').map(t => t.textContent).join('').trim();
-                            if (line) noteLines.push(line);
-                        });
-                    });
-                    notes = noteLines.join('\n');
-                }
-
-                slides.push({
-                    number: slideNum,
-                    title: title || `Diapositive ${slideNum}`,
-                    hasExplicitTitle: Boolean(title),
-                    textBlocks,
-                    tables,
-                    images,
-                    notes
-                });
-            }
-
-            return slides;
-        }
-
-        /**
-         * Génère le HTML interne d'une diapositive extraite
-         */
-        function renderSlideContentHtml(slide, totalSlides) {
-            // Rendu des paragraphes & listes
-            const blocksHtml = slide.textBlocks.map(block => {
-                const itemsHtml = block.paragraphs.map(p => {
-                    const formattedRuns = p.runs.map(r => {
-                        let txt = escapeHtml(r.text);
-                        if (r.bold) txt = `<strong class="text-white font-semibold">${txt}</strong>`;
-                        if (r.italic) txt = `<em class="italic">${txt}</em>`;
-                        return txt;
-                    }).join('');
-
-                    const indentPx = Math.min(p.lvl, 4) * 20;
-                    if (p.isBullet) {
-                        return `
-                            <div class="flex items-start gap-2.5 text-sm sm:text-base text-gh-text leading-relaxed" style="padding-left: ${indentPx}px;">
-                                <span class="text-gh-accent mt-1.5 text-[8px] shrink-0"><i class="fa-solid fa-circle"></i></span>
-                                <div>${formattedRuns}</div>
-                            </div>
-                        `;
-                    }
-                    return `
-                        <p class="text-sm sm:text-base text-gh-text leading-relaxed" style="padding-left: ${indentPx}px;">
-                            ${formattedRuns}
-                        </p>
-                    `;
-                }).join('');
-
-                return `<div class="space-y-2">${itemsHtml}</div>`;
-            }).join('');
-
-            // Rendu des tableaux
-            const tablesHtml = slide.tables.map(rows => {
-                const trs = rows.map((cells, rIdx) => {
-                    const tag = rIdx === 0 ? 'th' : 'td';
-                    const rowClass = rIdx === 0
-                        ? 'bg-gh-surface text-white font-semibold border-b border-gh-border'
-                        : 'border-b border-gh-border/60 text-gh-text';
-                    const tds = cells.map(c => `<${tag} class="px-3 py-2 text-left text-xs sm:text-sm border-r last:border-r-0 border-gh-border/60">${escapeHtml(c)}</${tag}>`).join('');
-                    return `<tr class="${rowClass}">${tds}</tr>`;
-                }).join('');
-                return `
-                    <div class="overflow-x-auto rounded-lg border border-gh-border my-3">
-                        <table class="w-full border-collapse bg-gh-bg/60">${trs}</table>
-                    </div>
-                `;
-            }).join('');
-
-            // Rendu des images embarquées
-            const imagesHtml = slide.images.length > 0 ? `
-                <div class="grid ${slide.images.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'} gap-4 items-center">
-                    ${slide.images.map(img => `
-                        <div class="rounded-xl overflow-hidden border border-gh-border/80 bg-[#090c10] p-2 flex items-center justify-center">
-                            <img src="${img.url}" alt="${escapeHtml(img.alt)}" class="max-h-72 w-auto object-contain rounded-lg">
-                        </div>
-                    `).join('')}
-                </div>
-            ` : '';
-
-            const hasBody = blocksHtml || tablesHtml || imagesHtml;
-            const splitLayout = hasBody && imagesHtml && (blocksHtml || tablesHtml);
-
-            return `
-                <div class="bg-gradient-to-br from-[#161b22] via-[#12171f] to-[#0d1117] border border-gh-border rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between min-h-[360px] relative overflow-hidden">
-                    <!-- Accent décoratif supérieur -->
-                    <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 via-gh-accent to-purple-500"></div>
-
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gh-border/70">
-                            <span class="px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-[11px] font-semibold">
-                                Diapositive ${slide.number} / ${totalSlides}
-                            </span>
-                            ${slide.images.length > 0 ? `<span class="text-[11px] text-gh-muted"><i class="fa-regular fa-image mr-1"></i>${slide.images.length} média${slide.images.length > 1 ? 's' : ''}</span>` : ''}
-                        </div>
-
-                        <h3 class="text-xl sm:text-2xl font-bold text-white tracking-tight mb-5 leading-snug">
-                            ${escapeHtml(slide.title)}
-                        </h3>
-
-                        ${splitLayout ? `
-                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                                <div class="lg:col-span-7 space-y-4">
-                                    ${blocksHtml}
-                                    ${tablesHtml}
-                                </div>
-                                <div class="lg:col-span-5">
-                                    ${imagesHtml}
-                                </div>
-                            </div>
-                        ` : `
-                            <div class="space-y-4">
-                                ${blocksHtml}
-                                ${tablesHtml}
-                                ${imagesHtml}
-                            </div>
-                        `}
-
-                        ${!hasBody ? `<p class="text-sm text-gh-muted italic mt-4">Cette diapositive contient uniquement un titre ou des éléments graphiques vectoriels.</p>` : ''}
-                    </div>
-                </div>
-            `;
-        }
-
-        /**
-         * Affiche la visionneuse complète de présentation PPSX / PPTX
-         */
-        async function renderPpsxViewer(filename, arrayBuffer) {
-            const slides = await parsePpsxArchive(arrayBuffer);
-
-            state.ppsxState = {
-                slides,
-                currentIndex: 0,
-                viewMode: 'slideshow'
-            };
-
-            els.fileMetaInfo.textContent = `${filename.split('.').pop().toUpperCase()} • ${slides.length} diapositive${slides.length > 1 ? 's' : ''} • ${formatBytes(arrayBuffer.byteLength)}`;
-
-            renderPpsxUi(filename);
-        }
-
-        /**
-         * Met à jour l'interface PPSX selon le mode actif (Diaporama ou Plan complet) et la diapositive courante
-         */
-        function renderPpsxUi(filename) {
-            const { slides, currentIndex, viewMode } = state.ppsxState;
-            const total = slides.length;
-            const currentSlide = slides[currentIndex];
-
-            if (viewMode === 'outline') {
-                const allSlidesHtml = slides.map(s => `
-                    <div class="space-y-2">
-                        ${renderSlideContentHtml(s, total)}
-                        ${s.notes ? `
-                            <details class="bg-gh-surface/60 border border-gh-border rounded-xl px-4 py-2.5 text-xs">
-                                <summary class="cursor-pointer font-medium text-gh-accent select-none">
-                                    <i class="fa-regular fa-note-sticky mr-1.5"></i>Notes du présentateur (Diapositive ${s.number})
-                                </summary>
-                                <p class="mt-2 text-gh-muted whitespace-pre-line leading-relaxed">${escapeHtml(s.notes)}</p>
-                            </details>
-                        ` : ''}
-                    </div>
-                `).join('');
-
-                els.viewerContainer.innerHTML = `
-                    <div class="space-y-6 max-w-5xl mx-auto">
-                        <!-- Barre d'outils PPSX -->
-                        <div class="bg-gh-surface px-4 py-2.5 rounded-xl border border-gh-border flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-2 text-xs font-medium text-white">
-                                <i class="fa-solid fa-file-powerpoint text-orange-500 text-sm"></i>
-                                <span>${escapeHtml(filename)}</span>
-                                <span class="text-gh-muted">(${total} diapositives)</span>
-                            </div>
-                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
-                                <button id="ppsx-mode-slideshow" class="px-3 py-1 rounded-md text-gh-muted hover:text-white transition">
-                                    <i class="fa-solid fa-display mr-1.5"></i>Diaporama
-                                </button>
-                                <button id="ppsx-mode-outline" class="px-3 py-1 rounded-md bg-gh-surface text-white font-medium transition">
-                                    <i class="fa-solid fa-list-ul mr-1.5"></i>Plan complet
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="space-y-8">${allSlidesHtml}</div>
-                    </div>
-                `;
-            } else {
-                // Mode Diaporama interactif
-                const thumbnailsHtml = slides.map((s, idx) => `
-                    <button 
-                        data-slide-idx="${idx}" 
-                        class="ppsx-thumb-btn shrink-0 w-44 text-left p-2.5 rounded-xl border transition ${idx === currentIndex ? 'bg-gh-accent/15 border-gh-accent text-white shadow-sm' : 'bg-gh-surface/50 border-gh-border text-gh-muted hover:border-gh-muted hover:text-gh-text'}"
-                    >
-                        <div class="flex items-center justify-between text-[10px] font-mono mb-1">
-                            <span class="${idx === currentIndex ? 'text-gh-accent font-bold' : ''}">#${s.number}</span>
-                            ${s.images.length > 0 ? '<i class="fa-regular fa-image"></i>' : ''}
-                        </div>
-                        <div class="text-xs font-medium truncate">${escapeHtml(s.title)}</div>
+                <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5">
+                    <button id="md-preview-tab" class="px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition">
+                        <i class="fa-regular fa-eye mr-1"></i>Aperçu
                     </button>
-                `).join('');
+                    <button id="md-source-tab" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition">
+                        <i class="fa-solid fa-code mr-1"></i>Source
+                    </button>
+                </div>
+            `;
 
-                els.viewerContainer.innerHTML = `
-                    <div class="space-y-4 max-w-5xl mx-auto">
-                        <!-- Barre d'outils PPSX -->
-                        <div class="bg-gh-surface px-4 py-2.5 rounded-xl border border-gh-border flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-2 text-xs font-medium text-white">
-                                <i class="fa-solid fa-file-powerpoint text-orange-500 text-sm"></i>
-                                <span class="truncate max-w-[180px] sm:max-w-xs">${escapeHtml(filename)}</span>
-                            </div>
+            const bodyContainer = document.createElement('div');
+            bodyContainer.className = 'p-6 sm:p-8 markdown-body';
 
-                            <!-- Navigation Diapositive Précédente / Suivante -->
-                            <div class="flex items-center gap-2 bg-gh-bg border border-gh-border rounded-lg p-1 text-xs">
-                                <button id="ppsx-prev-btn" class="px-2.5 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" ${currentIndex === 0 ? 'disabled' : ''}>
-                                    <i class="fa-solid fa-chevron-left mr-1"></i>Précédent
-                                </button>
-                                <span class="px-2 font-mono text-white font-semibold">
-                                    ${currentIndex + 1} / ${total}
-                                </span>
-                                <button id="ppsx-next-btn" class="px-2.5 py-1 rounded hover:bg-gh-hover text-gh-text disabled:opacity-40 disabled:pointer-events-none transition" ${currentIndex >= total - 1 ? 'disabled' : ''}>
-                                    Suivant<i class="fa-solid fa-chevron-right ml-1"></i>
-                                </button>
-                            </div>
-
-                            <!-- Sélecteur de vue -->
-                            <div class="flex items-center bg-gh-bg border border-gh-border rounded-lg p-0.5 text-xs">
-                                <button id="ppsx-mode-slideshow" class="px-3 py-1 rounded-md bg-gh-surface text-white font-medium transition">
-                                    <i class="fa-solid fa-display mr-1.5"></i>Diaporama
-                                </button>
-                                <button id="ppsx-mode-outline" class="px-3 py-1 rounded-md text-gh-muted hover:text-white transition">
-                                    <i class="fa-solid fa-list-ul mr-1.5"></i>Plan complet
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Scène de la diapositive active -->
-                        ${renderSlideContentHtml(currentSlide, total)}
-
-                        <!-- Notes du présentateur si disponibles -->
-                        ${currentSlide.notes ? `
-                            <details open class="bg-gh-surface/70 border border-gh-border rounded-xl px-4 py-3 text-xs">
-                                <summary class="cursor-pointer font-semibold text-gh-accent select-none">
-                                    <i class="fa-regular fa-note-sticky mr-1.5"></i>Notes du présentateur
-                                </summary>
-                                <p class="mt-2 text-gh-text/90 whitespace-pre-line leading-relaxed">${escapeHtml(currentSlide.notes)}</p>
-                            </details>
-                        ` : ''}
-
-                        <!-- Bandeau de miniatures de navigation rapide -->
-                        <div class="pt-1">
-                            <div class="text-[11px] text-gh-muted mb-2 flex items-center justify-between">
-                                <span>Navigation rapide (utilisez aussi les flèches ← / → du clavier)</span>
-                            </div>
-                            <div class="flex items-stretch gap-2.5 overflow-x-auto pb-2">
-                                ${thumbnailsHtml}
-                            </div>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('ppsx-prev-btn').addEventListener('click', () => {
-                    if (state.ppsxState.currentIndex > 0) {
-                        state.ppsxState.currentIndex--;
-                        renderPpsxUi(filename);
-                    }
+            const renderPreview = () => {
+                bodyContainer.className = 'p-6 sm:p-8 markdown-body';
+                bodyContainer.innerHTML = marked.parse(markdownText);
+                bodyContainer.querySelectorAll('pre code').forEach(block => {
+                    hljs.highlightElement(block);
                 });
+            };
 
-                document.getElementById('ppsx-next-btn').addEventListener('click', () => {
-                    if (state.ppsxState.currentIndex < total - 1) {
-                        state.ppsxState.currentIndex++;
-                        renderPpsxUi(filename);
-                    }
-                });
+            const renderSource = () => {
+                bodyContainer.className = 'overflow-x-auto py-3';
+                bodyContainer.innerHTML = '';
+                bodyContainer.appendChild(buildCodeTable(filename, markdownText));
+            };
 
-                els.viewerContainer.querySelectorAll('.ppsx-thumb-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        state.ppsxState.currentIndex = parseInt(btn.getAttribute('data-slide-idx'), 10);
-                        renderPpsxUi(filename);
-                    });
-                });
-            }
+            renderPreview();
 
-            // Boutons de bascule Diaporama / Plan complet
-            document.getElementById('ppsx-mode-slideshow').addEventListener('click', () => {
-                state.ppsxState.viewMode = 'slideshow';
-                renderPpsxUi(filename);
+            wrapper.appendChild(header);
+            wrapper.appendChild(bodyContainer);
+            els.viewerContainer.innerHTML = '';
+            els.viewerContainer.appendChild(wrapper);
+
+            const previewTab = document.getElementById('md-preview-tab');
+            const sourceTab = document.getElementById('md-source-tab');
+
+            previewTab.addEventListener('click', () => {
+                previewTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition';
+                sourceTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition';
+                renderPreview();
             });
 
-            document.getElementById('ppsx-mode-outline').addEventListener('click', () => {
-                state.ppsxState.viewMode = 'outline';
-                renderPpsxUi(filename);
+            sourceTab.addEventListener('click', () => {
+                sourceTab.className = 'px-2.5 py-1 rounded-md bg-gh-surface text-white font-medium transition';
+                previewTab.className = 'px-2.5 py-1 rounded-md text-gh-muted hover:text-white transition';
+                renderSource();
             });
         }
 
@@ -2085,108 +430,14 @@
          * Rendu d'un fichier de code avec Highlight.js et numéros de ligne
          */
         function renderCodeView(filename, codeText) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'border border-gh-border rounded-xl overflow-hidden bg-gh-bg';
-
-            const header = document.createElement('div');
-            header.className = 'bg-gh-surface px-4 py-2 border-b border-gh-border flex items-center justify-between text-xs text-gh-muted';
-            const { icon, color } = getFileIcon(filename);
-            header.innerHTML = `
-                <div class="flex items-center gap-2 text-white font-medium">
-                    <i class="${icon} ${color}"></i>
-                    <span>${escapeHtml(filename)}</span>
-                </div>
-                <span>UTF-8</span>
-            `;
-
-            const scrollBox = document.createElement('div');
-            scrollBox.className = 'overflow-x-auto py-3';
-            scrollBox.appendChild(buildCodeTable(filename, codeText));
-
-            wrapper.appendChild(header);
-            wrapper.appendChild(scrollBox);
-
-            els.viewerContainer.innerHTML = '';
-            els.viewerContainer.appendChild(wrapper);
-        }
-
-        /**
-         * Construit une table HTML ligne par ligne avec coloration syntaxique Highlight.js
-         */
-        function buildCodeTable(filename, codeText) {
-            const ext = filename.split('.').pop().toLowerCase();
-            let highlightedHtml = '';
-
-            try {
-                if (hljs.getLanguage(ext)) {
-                    highlightedHtml = hljs.highlight(codeText, { language: ext, ignoreIllegals: true }).value;
-                } else {
-                    highlightedHtml = hljs.highlightAuto(codeText).value;
-                }
-            } catch (e) {
-                highlightedHtml = escapeHtml(codeText);
-            }
-
-            const lines = highlightedHtml.split('\n');
-            const table = document.createElement('table');
-            table.className = 'code-table';
-
-            const tbody = document.createElement('tbody');
-            lines.forEach((lineHtml, idx) => {
-                const tr = document.createElement('tr');
-                tr.className = 'code-row';
-
-                const tdNum = document.createElement('td');
-                tdNum.className = 'code-line-num';
-                tdNum.textContent = idx + 1;
-
-                const tdCode = document.createElement('td');
-                tdCode.className = 'code-line-content';
-                tdCode.innerHTML = lineHtml || ' ';
-
-                tr.appendChild(tdNum);
-                tr.appendChild(tdCode);
-                tbody.appendChild(tr);
-            });
-
-            table.appendChild(tbody);
-            return table;
-        }
-
-        /**
-         * Ferme la barre latérale sur mobile après sélection d'un fichier
-         */
-        function closeMobileSidebar() {
-            if (window.innerWidth < 1024) {
-                els.sidebarTree.classList.add('hidden');
-            }
-        }
-
+// ... existing code ...
         // ==========================================
         // Écouteurs d'événements
         // ==========================================
 
-        // Soumission du formulaire de dépôt
-        els.repoForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const parsed = parseRepoInput(els.repoInput.value);
-            if (!parsed) {
-                showError('Format invalide', 'Veuillez saisir un dépôt au format "propriétaire/dépôt" (ex: slavko-konc/slavko-konc-pedagogique) ou une URL GitHub valide.');
-                return;
-            }
-            loadRepository(parsed.owner, parsed.repo);
-        });
-
-        // Boutons de raccourcis rapides
-        els.quickRepoBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const repoFull = btn.getAttribute('data-repo');
-                els.repoInput.value = repoFull;
-                const parsed = parseRepoInput(repoFull);
-                if (parsed) {
-                    loadRepository(parsed.owner, parsed.repo);
-                }
-            });
+        // Actualisation manuelle du dépôt
+        els.refreshRepoBtn.addEventListener('click', () => {
+            loadRepository(state.branch);
         });
 
         // Changement de branche
@@ -2211,97 +462,14 @@
                 els.tokenStatusDot.classList.add('bg-gh-muted');
             }
             els.tokenPanel.classList.add('hidden');
-            loadRepository(state.owner, state.repo, state.branch);
+            loadRepository(state.branch);
         });
 
         els.clearTokenBtn.addEventListener('click', () => {
-            state.token = '';
-            els.patInput.value = '';
-            els.tokenStatusDot.classList.remove('bg-gh-success');
-            els.tokenStatusDot.classList.add('bg-gh-muted');
-            showToast('Token API effacé');
-        });
-
-        // Filtrage des fichiers dans l'arborescence
-        els.fileFilterInput.addEventListener('input', (e) => {
-            state.filterQuery = e.target.value;
-            if (state.filterQuery) {
-                els.clearFilterBtn.classList.remove('hidden');
-            } else {
-                els.clearFilterBtn.classList.add('hidden');
-            }
-            renderFileTree();
-        });
-
-        els.clearFilterBtn.addEventListener('click', () => {
-            state.filterQuery = '';
-            els.fileFilterInput.value = '';
-            els.clearFilterBtn.classList.add('hidden');
-            renderFileTree();
-        });
-
-        // Réduire tous les dossiers
-        els.collapseAllBtn.addEventListener('click', () => {
-            state.expandedFolders.clear();
-            renderFileTree();
-        });
-
-        // Raccourci vers le README.md
-        els.viewReadmeBtn.addEventListener('click', () => {
-            loadRootReadme();
-            closeMobileSidebar();
-        });
-
-        // Copie du code dans le presse-papiers (compatible iFrame)
-        els.copyCodeBtn.addEventListener('click', () => {
-            if (!state.currentRawContent) return;
-            const textarea = document.createElement('textarea');
-            textarea.value = state.currentRawContent;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                els.copyBtnText.textContent = 'Copié !';
-                showToast('Code copié dans le presse-papiers');
-                setTimeout(() => {
-                    els.copyBtnText.textContent = 'Copier';
-                }, 2000);
-            } catch (err) {
-                showToast('Impossible de copier automatiquement');
-            }
-            document.body.removeChild(textarea);
-        });
-
-        // Bascule mobile de la barre latérale
-        els.mobileTreeToggle.addEventListener('click', () => {
-            els.sidebarTree.classList.toggle('hidden');
-            els.sidebarTree.classList.toggle('flex');
-        });
-
-        // Fermeture de la bannière d'erreur
-        els.closeErrorBtn.addEventListener('click', hideError);
-
-        // Navigation clavier (flèches gauche/droite) pour les diapositives PPSX / PPTX
-        document.addEventListener('keydown', (e) => {
-            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-            const lowerPath = (state.currentPath || '').toLowerCase();
-            if ((lowerPath.endsWith('.ppsx') || lowerPath.endsWith('.pptx')) && state.ppsxState.viewMode === 'slideshow') {
-                const filename = state.currentPath.split('/').pop();
-                if (e.key === 'ArrowLeft' && state.ppsxState.currentIndex > 0) {
-                    state.ppsxState.currentIndex--;
-                    renderPpsxUi(filename);
-                } else if (e.key === 'ArrowRight' && state.ppsxState.currentIndex < state.ppsxState.slides.length - 1) {
-                    state.ppsxState.currentIndex++;
-                    renderPpsxUi(filename);
-                }
-            }
-        });
-
+// ... existing code ...
         // Initialisation au chargement de la page avec slavko-konc/slavko-konc-pedagogique
         window.addEventListener('DOMContentLoaded', () => {
-            loadRepository('slavko-konc', 'slavko-konc-pedagogique');
+            loadRepository();
         });
     </script>
 </body>
